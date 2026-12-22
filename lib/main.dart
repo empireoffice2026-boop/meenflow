@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'core/connectivity/connectivity_service.dart';
+import 'core/sync/sync_outbox.dart';
+import 'core/theme/app_theme.dart';
+import 'data/local/local_wholesale_repository.dart';
+import 'presentation/screens/dashboard_screen.dart';
+import 'presentation/screens/intake_screen.dart';
+import 'presentation/screens/ledger_screen.dart';
+import 'presentation/screens/sales_screen.dart';
+import 'presentation/widgets/sync_status_banner.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final connectivity = ConnectivityService();
+  final syncStatus = SyncStatusNotifier();
+  final repository = LocalWholesaleRepository(
+    connectivity: connectivity,
+    cloudAdapter: SimulatedCloudSyncAdapter(),
+    syncStatus: syncStatus,
+  );
+  await repository.initialize();
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: connectivity),
+        ChangeNotifierProvider.value(value: syncStatus),
+        ChangeNotifierProvider.value(value: repository),
+      ],
+      child: const MeenFlowApp(),
+    ),
+  );
+}
+
+class MeenFlowApp extends StatelessWidget {
+  const MeenFlowApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'MeenFlow • Fish Wholesale SaaS',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      home: const MeenFlowShell(),
+    );
+  }
+}
+
+class MeenFlowShell extends StatefulWidget {
+  const MeenFlowShell({super.key});
+
+  @override
+  State<MeenFlowShell> createState() => _MeenFlowShellState();
+}
+
+class _MeenFlowShellState extends State<MeenFlowShell> {
+  int _selectedIndex = 0;
+
+  static const _screens = [
+    DashboardScreen(),
+    IntakeScreen(),
+    SalesScreen(),
+    LedgerScreen(),
+  ];
+
+  static const _destinations = [
+    NavigationDestination(
+      icon: Icon(Icons.dashboard_outlined),
+      selectedIcon: Icon(Icons.dashboard),
+      label: 'Dashboard',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.anchor_outlined),
+      selectedIcon: Icon(Icons.anchor),
+      label: 'Intake',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.point_of_sale_outlined),
+      selectedIcon: Icon(Icons.point_of_sale),
+      label: 'Billing',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.account_balance_wallet_outlined),
+      selectedIcon: Icon(Icons.account_balance_wallet),
+      label: 'Ledger',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = MediaQuery.of(context).size.width >= 760;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                'assets/images/meenflow_logo.jpg',
+                height: 32,
+                width: 32,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'MeenFlow',
+              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.4),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'SaaS • Offline-First',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          const SyncStatusBanner(),
+          Expanded(
+            child: Row(
+              children: [
+                if (isWide)
+                  NavigationRail(
+                    selectedIndex: _selectedIndex,
+                    onDestinationSelected: (i) =>
+                        setState(() => _selectedIndex = i),
+                    labelType: NavigationRailLabelType.all,
+                    destinations: _destinations
+                        .map((d) => NavigationRailDestination(
+                              icon: d.icon,
+                              selectedIcon: d.selectedIcon,
+                              label: Text(d.label),
+                            ))
+                        .toList(),
+                  ),
+                Expanded(child: _screens[_selectedIndex]),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: isWide
+          ? null
+          : NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+              destinations: _destinations,
+            ),
+    );
+  }
+}
