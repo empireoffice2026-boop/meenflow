@@ -18,19 +18,12 @@ class AppTheme {
         surface: seafoamBg,
       ),
       scaffoldBackgroundColor: seafoamBg,
+      cardColor: cardSurface,
       appBarTheme: const AppBarTheme(
         backgroundColor: deepTeal,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
-      ),
-      cardTheme: CardTheme(
-        color: cardSurface,
-        elevation: 1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.grey.shade200),
-        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
