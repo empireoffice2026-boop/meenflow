@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/auth/auth_service.dart';
 import 'core/connectivity/connectivity_service.dart';
 import 'core/sync/sync_outbox.dart';
 import 'core/theme/app_theme.dart';
@@ -8,11 +9,15 @@ import 'data/local/local_wholesale_repository.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/intake_screen.dart';
 import 'presentation/screens/ledger_screen.dart';
+import 'presentation/screens/login_screen.dart';
 import 'presentation/screens/sales_screen.dart';
 import 'presentation/widgets/sync_status_banner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final auth = AuthService();
+  await auth.initialize();
 
   final connectivity = ConnectivityService();
   final syncStatus = SyncStatusNotifier();
@@ -26,6 +31,7 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider.value(value: connectivity),
         ChangeNotifierProvider.value(value: syncStatus),
         ChangeNotifierProvider.value(value: repository),
@@ -40,11 +46,12 @@ class MeenFlowApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isAuthenticated = context.watch<AuthService>().isAuthenticated;
     return MaterialApp(
       title: 'MeenFlow • Fish Wholesale SaaS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const MeenFlowShell(),
+      home: isAuthenticated ? const MeenFlowShell() : const LoginScreen(),
     );
   }
 }
@@ -125,6 +132,13 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Sign Out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => context.read<AuthService>().signOut(),
+          ),
+        ],
       ),
       body: Column(
         children: [
