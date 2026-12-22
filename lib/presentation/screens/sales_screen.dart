@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
 import '../../domain/entities/sale_invoice.dart';
@@ -16,18 +17,20 @@ class SalesScreen extends StatefulWidget {
 
 class _SalesScreenState extends State<SalesScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _customerCtrl = TextEditingController();
+  final _mainCustomerCtrl = TextEditingController();
+  final _subCustomerCtrl = TextEditingController();
   final _weightCtrl = TextEditingController();
   final _cratesCtrl = TextEditingController(text: '1');
   final _rateCtrl = TextEditingController();
   final _paidCtrl = TextEditingController();
 
-  String? _selectedLotId;
+  String? _selectedAllocationId;
   String _paymentMode = 'Cash';
 
   @override
   void dispose() {
-    _customerCtrl.dispose();
+    _mainCustomerCtrl.dispose();
+    _subCustomerCtrl.dispose();
     _weightCtrl.dispose();
     _cratesCtrl.dispose();
     _rateCtrl.dispose();
@@ -37,30 +40,47 @@ class _SalesScreenState extends State<SalesScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final market = context.read<MarketOperationsService>();
     final repo = context.read<LocalWholesaleRepository>();
-    final availableLots =
-        repo.lots.where((l) => l.availableWeightKg > 0).toList();
-    if (availableLots.isEmpty) return;
+    final activeAllocs =
+        market.allocations.where((a) => a.availableBoxes > 0).toList();
+    if (activeAllocs.isEmpty) return;
 
-    final lot = availableLots.firstWhere(
-      (l) => l.id == _selectedLotId,
-      orElse: () => availableLots.first,
+    final alloc = activeAllocs.firstWhere(
+      (a) => a.id == _selectedAllocationId,
+      orElse: () => activeAllocs.first,
     );
 
-    final weight = double.parse(_weightCtrl.text.trim());
     final rate = double.parse(_rateCtrl.text.trim());
+    if (rate < alloc.bottomPricePerKg) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Rate ₹${rate.toStringAsFixed(0)}/kg is below Manager Bottom Price (₹${alloc.bottomPricePerKg.toStringAsFixed(0)}/kg)!'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final weight = double.parse(_weightCtrl.text.trim());
     final total = weight * rate;
     final paid = _paymentMode == 'Credit'
         ? (double.tryParse(_paidCtrl.text.trim()) ?? 0)
         : total;
 
+    final mainCust = _mainCustomerCtrl.text.trim();
+    final subCust = _subCustomerCtrl.text.trim();
+    final customerLabel =
+        subCust.isNotEmpty ? '$mainCust → $subCust' : mainCust;
+
     final invoice = SaleInvoice(
       id: const Uuid().v4(),
       tenantId: 'demo-harbor-01',
       invoiceNumber: 'MF-${DateTime.now().millisecondsSinceEpoch % 100000}',
-      customerName: _customerCtrl.text.trim(),
-      lotId: lot.id,
-      species: lot.species,
+      customerName: customerLabel,
+      lotId: repo.lots.isNotEmpty ? repo.lots.first.id : alloc.id,
+      species: alloc.species,
       weightKg: weight,
       cratesIssued: int.tryParse(_cratesCtrl.text.trim()) ?? 0,
       ratePerKg: rate,
@@ -73,7 +93,8 @@ class _SalesScreenState extends State<SalesScreen> {
     try {
       await repo.recordSale(invoice);
       if (!mounted) return;
-      _customerCtrl.clear();
+      _mainCustomerCtrl.clear();
+      _subCustomerCtrl.clear();
       _weightCtrl.clear();
       _rateCtrl.clear();
       _paidCtrl.clear();
@@ -90,13 +111,14 @@ class _SalesScreenState extends State<SalesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final market = context.watch<MarketOperationsService>();
     final repo = context.watch<LocalWholesaleRepository>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
-    final availableLots =
-        repo.lots.where((l) => l.availableWeightKg > 0).toList();
+    final activeAllocs =
+        market.allocations.where((a) => a.availableBoxes > 0).toList();
 
-    if (_selectedLotId == null && availableLots.isNotEmpty) {
-      _selectedLotId = availableLots.first.id;
+    if (_selectedAllocationId == null && activeAllocs.isNotEmpty) {
+      _selectedAllocationId = activeAllocs.first.id;
     }
 
     return SingleChildScrollView(
@@ -105,7 +127,7 @@ class _SalesScreenState extends State<SalesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Wholesale Billing & POS',
+            'Salesperson Billing & Sub-Customer Credit',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -116,35 +138,54 @@ class _SalesScreenState extends State<SalesScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: availableLots.isEmpty
-                  ? const Text('No stock available. Add fish intake first.')
+              child: activeAllocs.isEmpty
+                  ? const Text(
+                      'No allocated boxes available. Allocate boxes from Intake first.')
                   : Form(
                       key: _formKey,
                       child: Column(
                         children: [
                           DropdownButtonFormField<String>(
-                            value: availableLots
-                                    .any((l) => l.id == _selectedLotId)
-                                ? _selectedLotId
-                                : availableLots.first.id,
-                            decoration:
-                                const InputDecoration(labelText: 'Select Fish Lot'),
-                            items: availableLots
-                                .map((lot) => DropdownMenuItem(
-                                      value: lot.id,
+                            value: activeAllocs
+                                    .any((a) => a.id == _selectedAllocationId)
+                                ? _selectedAllocationId
+                                : activeAllocs.first.id,
+                            decoration: const InputDecoration(
+                                labelText: 'Allocated Stock (Salesperson)'),
+                            items: activeAllocs
+                                .map((a) => DropdownMenuItem(
+                                      value: a.id,
                                       child: Text(
-                                          '${lot.species} (${lot.availableWeightKg.toStringAsFixed(1)} kg avail)'),
+                                          '${a.species} • ${a.salespersonName} (${a.availableBoxes} boxes • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg)'),
                                     ))
                                 .toList(),
-                            onChanged: (v) => setState(() => _selectedLotId = v),
+                            onChanged: (v) =>
+                                setState(() => _selectedAllocationId = v),
                           ),
                           const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _customerCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'Buyer / Retailer Name'),
-                            validator: (v) =>
-                                v == null || v.trim().isEmpty ? 'Required' : null,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _mainCustomerCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Main Customer'),
+                                  validator: (v) =>
+                                      v == null || v.trim().isEmpty
+                                          ? 'Required'
+                                          : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _subCustomerCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText:
+                                          'Sub-Customer (Optional)'),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           Row(
@@ -180,7 +221,7 @@ class _SalesScreenState extends State<SalesScreen> {
                                   controller: _cratesCtrl,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Crates'),
+                                      labelText: 'Boxes'),
                                 ),
                               ),
                             ],
