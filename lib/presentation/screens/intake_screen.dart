@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
 
+import '../../core/auth/user_directory_service.dart';
+import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/local/local_wholesale_repository.dart';
-import '../../domain/entities/fish_lot.dart';
+import '../../domain/entities/vehicle_consignment.dart';
 
 class IntakeScreen extends StatefulWidget {
   const IntakeScreen({super.key});
@@ -15,56 +15,172 @@ class IntakeScreen extends StatefulWidget {
 
 class _IntakeScreenState extends State<IntakeScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _speciesCtrl = TextEditingController();
-  final _gradeCtrl = TextEditingController(text: 'A');
+  final _vehicleCtrl = TextEditingController();
+  final _originCtrl = TextEditingController();
   final _supplierCtrl = TextEditingController();
-  final _cratesCtrl = TextEditingController();
+  final _commissionCtrl = TextEditingController(text: '6');
+  final _speciesCtrl = TextEditingController();
+  final _boxesCtrl = TextEditingController();
   final _weightCtrl = TextEditingController();
   final _costCtrl = TextEditingController();
+  final _bottomPriceCtrl = TextEditingController();
+
+  SettlementType _settlement = SettlementType.commission;
 
   @override
   void dispose() {
-    _speciesCtrl.dispose();
-    _gradeCtrl.dispose();
+    _vehicleCtrl.dispose();
+    _originCtrl.dispose();
     _supplierCtrl.dispose();
-    _cratesCtrl.dispose();
+    _commissionCtrl.dispose();
+    _speciesCtrl.dispose();
+    _boxesCtrl.dispose();
     _weightCtrl.dispose();
     _costCtrl.dispose();
+    _bottomPriceCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _acceptVehicle() async {
     if (!_formKey.currentState!.validate()) return;
-    final repo = context.read<LocalWholesaleRepository>();
-    final weight = double.parse(_weightCtrl.text.trim());
-    final lot = FishLot(
-      id: const Uuid().v4(),
-      tenantId: 'demo-harbor-01',
-      species: _speciesCtrl.text.trim(),
-      grade: _gradeCtrl.text.trim(),
-      supplierOrBoat: _supplierCtrl.text.trim(),
-      crateCount: int.parse(_cratesCtrl.text.trim()),
-      netWeightKg: weight,
-      availableWeightKg: weight,
-      costPerKg: double.parse(_costCtrl.text.trim()),
-      intakeDate: DateTime.now(),
-    );
-
-    await repo.addFishLot(lot);
+    await context.read<MarketOperationsService>().acceptVehicle(
+          vehicleNumber: _vehicleCtrl.text,
+          originLocation: _originCtrl.text,
+          supplierName: _supplierCtrl.text,
+          settlementType: _settlement,
+          commissionPercent: double.tryParse(_commissionCtrl.text.trim()) ?? 0,
+          species: _speciesCtrl.text,
+          totalBoxes: int.parse(_boxesCtrl.text.trim()),
+          weightKg: double.parse(_weightCtrl.text.trim()),
+          costPerKg: double.parse(_costCtrl.text.trim()),
+          bottomPricePerKg: double.parse(_bottomPriceCtrl.text.trim()),
+        );
     if (!mounted) return;
-    _speciesCtrl.clear();
+    _vehicleCtrl.clear();
+    _originCtrl.clear();
     _supplierCtrl.clear();
-    _cratesCtrl.clear();
+    _speciesCtrl.clear();
+    _boxesCtrl.clear();
     _weightCtrl.clear();
     _costCtrl.clear();
+    _bottomPriceCtrl.clear();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fish lot recorded (offline-safe)')),
+      const SnackBar(content: Text('Vehicle consignment accepted')),
+    );
+  }
+
+  void _showAllocateDialog(
+      VehicleConsignment consignment, ConsignmentFishItem item) {
+    final salespeople = context.read<UserDirectoryService>().salespeople;
+    if (salespeople.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Create a Salesperson user first.')),
+      );
+      return;
+    }
+    String selectedUserId = salespeople.first.id;
+    final boxesCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Allocate ${item.species}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Available: ${item.remainingBoxes} boxes (${consignment.originLocation})'),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: selectedUserId,
+              decoration: const InputDecoration(labelText: 'Salesperson'),
+              items: salespeople
+                  .map((u) => DropdownMenuItem(value: u.id, child: Text(u.name)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) selectedUserId = v;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: boxesCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Boxes to Allocate'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final boxes = int.tryParse(boxesCtrl.text.trim()) ?? 0;
+              final sp = salespeople.firstWhere((u) => u.id == selectedUserId);
+              try {
+                await context.read<MarketOperationsService>().allocateBoxes(
+                      consignmentId: consignment.id,
+                      fishItemId: item.id,
+                      salespersonId: sp.id,
+                      salespersonName: sp.name,
+                      boxes: boxes,
+                    );
+                if (ctx.mounted) Navigator.pop(ctx);
+              } catch (e) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                        content: Text(e.toString()),
+                        backgroundColor: Colors.red),
+                  );
+                }
+              }
+            },
+            child: const Text('Allocate'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBottomPriceDialog(
+      VehicleConsignment consignment, ConsignmentFishItem item) {
+    final priceCtrl =
+        TextEditingController(text: item.bottomPricePerKg.toStringAsFixed(0));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Set Bottom Price • ${item.species}'),
+        content: TextField(
+          controller: priceCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Bottom Price (₹/kg)'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final price = double.tryParse(priceCtrl.text.trim());
+              if (price != null && price > 0) {
+                await context
+                    .read<MarketOperationsService>()
+                    .updateBottomPrice(
+                      consignmentId: consignment.id,
+                      fishItemId: item.id,
+                      newBottomPrice: price,
+                    );
+                if (ctx.mounted) Navigator.pop(ctx);
+              }
+            },
+            child: const Text('Update Price'),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<LocalWholesaleRepository>();
+    final market = context.watch<MarketOperationsService>();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -72,7 +188,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Harbor / Boat Intake',
+            'Vehicle Intake & Box Allocation',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -86,15 +202,19 @@ class _IntakeScreenState extends State<IntakeScreen> {
               child: Form(
                 key: _formKey,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const Text('Accept Incoming Vehicle',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
-                          flex: 2,
                           child: TextFormField(
-                            controller: _speciesCtrl,
+                            controller: _vehicleCtrl,
                             decoration: const InputDecoration(
-                                labelText: 'Fish Species (e.g. King Fish)'),
+                                labelText: 'Vehicle No. (e.g. GA-07-T-4421)'),
                             validator: (v) =>
                                 v == null || v.trim().isEmpty ? 'Required' : null,
                           ),
@@ -102,8 +222,9 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextFormField(
-                            controller: _gradeCtrl,
-                            decoration: const InputDecoration(labelText: 'Grade'),
+                            controller: _originCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'Origin (e.g. Goa, Ernakulam)'),
                             validator: (v) =>
                                 v == null || v.trim().isEmpty ? 'Required' : null,
                           ),
@@ -111,24 +232,73 @@ class _IntakeScreenState extends State<IntakeScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _supplierCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Boat / Supplier Name'),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextFormField(
+                            controller: _supplierCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'Supplier / Agent Name'),
+                            validator: (v) =>
+                                v == null || v.trim().isEmpty ? 'Required' : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<SettlementType>(
+                            value: _settlement,
+                            decoration:
+                                const InputDecoration(labelText: 'Settlement'),
+                            items: const [
+                              DropdownMenuItem(
+                                value: SettlementType.commission,
+                                child: Text('Commission'),
+                              ),
+                              DropdownMenuItem(
+                                value: SettlementType.cash,
+                                child: Text('Cash'),
+                              ),
+                            ],
+                            onChanged: (v) => setState(
+                                () => _settlement = v ?? SettlementType.commission),
+                          ),
+                        ),
+                        if (_settlement == SettlementType.commission) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _commissionCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration:
+                                  const InputDecoration(labelText: 'Comm %'),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
+                          flex: 2,
                           child: TextFormField(
-                            controller: _cratesCtrl,
+                            controller: _speciesCtrl,
+                            decoration:
+                                const InputDecoration(labelText: 'Fish Species'),
+                            validator: (v) =>
+                                v == null || v.trim().isEmpty ? 'Required' : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _boxesCtrl,
                             keyboardType: TextInputType.number,
                             decoration:
-                                const InputDecoration(labelText: 'Crates'),
+                                const InputDecoration(labelText: 'Boxes'),
                             validator: (v) => int.tryParse(v ?? '') == null
-                                ? 'Enter number'
+                                ? 'Number'
                                 : null,
                           ),
                         ),
@@ -138,13 +308,17 @@ class _IntakeScreenState extends State<IntakeScreen> {
                             controller: _weightCtrl,
                             keyboardType: TextInputType.number,
                             decoration:
-                                const InputDecoration(labelText: 'Net Weight (kg)'),
+                                const InputDecoration(labelText: 'Weight (kg)'),
                             validator: (v) => double.tryParse(v ?? '') == null
-                                ? 'Enter kg'
+                                ? 'kg'
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
                         Expanded(
                           child: TextFormField(
                             controller: _costCtrl,
@@ -152,20 +326,29 @@ class _IntakeScreenState extends State<IntakeScreen> {
                             decoration:
                                 const InputDecoration(labelText: 'Cost / kg (₹)'),
                             validator: (v) => double.tryParse(v ?? '') == null
-                                ? 'Enter cost'
+                                ? 'Cost'
                                 : null,
                           ),
                         ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _bottomPriceCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                                labelText: 'Bottom Price / kg (₹)'),
+                            validator: (v) => double.tryParse(v ?? '') == null
+                                ? 'Price'
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
+                          onPressed: _acceptVehicle,
+                          icon: const Icon(Icons.local_shipping),
+                          label: const Text('Accept Vehicle'),
+                        ),
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ElevatedButton.icon(
-                        onPressed: _submit,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Intake Lot'),
-                      ),
                     ),
                   ],
                 ),
@@ -174,19 +357,64 @@ class _IntakeScreenState extends State<IntakeScreen> {
           ),
           const SizedBox(height: 20),
           Text(
-            'Recent Intake Lots (${repo.lots.length})',
+            'Accepted Vehicles (${market.consignments.length})',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          ...repo.lots.map((lot) => Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text('${lot.species} • Grade ${lot.grade}'),
-                  subtitle: Text(
-                      '${lot.supplierOrBoat} • Cost ₹${lot.costPerKg.toStringAsFixed(0)}/kg'),
-                  trailing: Text(
-                    '${lot.availableWeightKg.toStringAsFixed(1)} / ${lot.netWeightKg.toStringAsFixed(1)} kg',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+          ...market.consignments.map((c) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${c.vehicleNumber} • ${c.originLocation}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                          Chip(
+                            label: Text(
+                              c.settlementType == SettlementType.commission
+                                  ? 'Commission ${c.commissionPercent.toStringAsFixed(0)}%'
+                                  : 'Cash',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text('Supplier: ${c.supplierName}',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppTheme.textMuted)),
+                      const Divider(),
+                      ...c.items.map((item) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(item.species,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                                '${item.remainingBoxes}/${item.totalBoxes} boxes unallocated • Bottom Price: ₹${item.bottomPricePerKg.toStringAsFixed(0)}/kg'),
+                            trailing: Wrap(
+                              spacing: 8,
+                              children: [
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      _showBottomPriceDialog(c, item),
+                                  child: const Text('Bottom Price'),
+                                ),
+                                ElevatedButton(
+                                  onPressed: item.remainingBoxes > 0
+                                      ? () => _showAllocateDialog(c, item)
+                                      : null,
+                                  child: const Text('Allocate'),
+                                ),
+                              ],
+                            ),
+                          )),
+                    ],
                   ),
                 ),
               )),

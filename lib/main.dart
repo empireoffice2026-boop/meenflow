@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/user_directory_service.dart';
 import 'core/connectivity/connectivity_service.dart';
+import 'core/market/market_operations_service.dart';
 import 'core/sync/sync_outbox.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local/local_wholesale_repository.dart';
@@ -24,6 +25,9 @@ void main() async {
   final userDirectory = UserDirectoryService();
   await userDirectory.initialize();
 
+  final marketOps = MarketOperationsService();
+  await marketOps.initialize();
+
   final connectivity = ConnectivityService();
   final syncStatus = SyncStatusNotifier();
   final repository = LocalWholesaleRepository(
@@ -38,6 +42,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider.value(value: userDirectory),
+        ChangeNotifierProvider.value(value: marketOps),
         ChangeNotifierProvider.value(value: connectivity),
         ChangeNotifierProvider.value(value: syncStatus),
         ChangeNotifierProvider.value(value: repository),
