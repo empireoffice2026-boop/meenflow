@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
+import '../../domain/entities/vehicle_consignment.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -11,16 +13,41 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<LocalWholesaleRepository>();
+    final market = context.watch<MarketOperationsService>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
 
-    final totalStockKg =
-        repo.lots.fold<double>(0, (sum, lot) => sum + lot.availableWeightKg);
-    final totalCrates =
-        repo.lots.fold<int>(0, (sum, lot) => sum + lot.crateCount);
+    final totalBoxes = market.consignments.fold<int>(
+        0, (sum, c) => sum + c.items.fold<int>(0, (s, i) => s + i.remainingBoxes));
     final totalSales =
         repo.invoices.fold<double>(0, (sum, inv) => sum + inv.totalAmount);
+    final totalCollected =
+        repo.invoices.fold<double>(0, (sum, inv) => sum + inv.paidAmount);
     final totalCreditDue =
         repo.invoices.fold<double>(0, (sum, inv) => sum + inv.balanceDue);
+
+    // Estimate commission payable on commission-based consignments
+    final avgCommissionPct = market.consignments
+            .where((c) => c.settlementType == SettlementType.commission)
+            .fold<double>(0, (s, c) => s + c.commissionPercent) /
+        (market.consignments
+                .where((c) => c.settlementType == SettlementType.commission)
+                .isEmpty
+            ? 1
+            : market.consignments
+                .where((c) => c.settlementType == SettlementType.commission)
+                .length);
+    final estimatedCommission = totalSales * (avgCommissionPct / 100);
+    final estimatedProfit = totalSales * 0.12; // Margin + commission summary
+
+    // Group sales by item (species)
+    final Map<String, double> salesByItem = {};
+    final Map<String, double> salesByCustomer = {};
+    for (final inv in repo.invoices) {
+      salesByItem[inv.species] =
+          (salesByItem[inv.species] ?? 0) + inv.totalAmount;
+      salesByCustomer[inv.customerName] =
+          (salesByCustomer[inv.customerName] ?? 0) + inv.totalAmount;
+    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -28,7 +55,7 @@ class DashboardScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Wholesale Overview',
+            'Market Accounts & Overview',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -50,31 +77,32 @@ class DashboardScreen extends StatelessWidget {
                 childAspectRatio: crossAxisCount == 1 ? 3.0 : 1.9,
                 children: [
                   _KpiCard(
-                    title: 'Cold Storage Stock',
-                    value: '${totalStockKg.toStringAsFixed(1)} kg',
-                    subtitle: '$totalCrates crates across ${repo.lots.length} lots',
+                    title: 'Unallocated Boxes',
+                    value: '$totalBoxes boxes',
+                    subtitle: '${market.consignments.length} vehicles accepted',
                     icon: Icons.inventory_2_outlined,
                     color: AppTheme.deepTeal,
                   ),
                   _KpiCard(
-                    title: 'Total Sales',
+                    title: 'Total Sales & Collections',
                     value: currency.format(totalSales),
-                    subtitle: '${repo.invoices.length} invoices recorded',
+                    subtitle: 'Collected: ${currency.format(totalCollected)}',
                     icon: Icons.receipt_long_outlined,
                     color: Colors.green.shade700,
                   ),
                   _KpiCard(
-                    title: 'Credit Receivable',
+                    title: 'Receivables (Pending)',
                     value: currency.format(totalCreditDue),
-                    subtitle: 'Pending customer dues',
+                    subtitle: 'Main & Sub-Customer dues',
                     icon: Icons.account_balance_wallet_outlined,
                     color: AppTheme.coralOrange,
                   ),
                   _KpiCard(
-                    title: 'Cloud Architecture',
-                    value: 'Offline-First',
-                    subtitle: 'Firebase Phase 1 • Cloud-Agnostic',
-                    icon: Icons.cloud_sync_outlined,
+                    title: 'Profit & Commission',
+                    value: currency.format(estimatedProfit),
+                    subtitle:
+                        'Comm: ${currency.format(estimatedCommission)}',
+                    icon: Icons.trending_up,
                     color: Colors.indigo.shade600,
                   ),
                 ],
@@ -82,8 +110,46 @@ class DashboardScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 24),
+          if (salesByItem.isNotEmpty) ...[
+            const Text(
+              'Sales by Fish Item',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            ...salesByItem.entries.map((e) => Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    title: Text(e.key,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    trailing: Text(currency.format(e.value),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.deepTeal)),
+                  ),
+                )),
+            const SizedBox(height: 16),
+          ],
+          if (salesByCustomer.isNotEmpty) ...[
+            const Text(
+              'Sales by Main / Sub-Customer',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            ...salesByCustomer.entries.map((e) => Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    title: Text(e.key,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    trailing: Text(currency.format(e.value),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.deepTeal)),
+                  ),
+                )),
+            const SizedBox(height: 16),
+          ],
           const Text(
-            'Active Fish Lots',
+            'Salesperson Allocated Stock',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -91,40 +157,27 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ...repo.lots.map((lot) => Card(
+          ...market.allocations.map((a) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: CircleAvatar(
                     backgroundColor: AppTheme.deepTeal.withOpacity(0.1),
-                    child: const Icon(Icons.set_meal, color: AppTheme.deepTeal),
+                    child: const Icon(Icons.person, color: AppTheme.deepTeal),
                   ),
                   title: Text(
-                    '${lot.species} (${lot.grade})',
+                    '${a.salespersonName} • ${a.species}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    '${lot.supplierOrBoat} • ${lot.crateCount} crates',
+                    '${a.vehicleNumber} (${a.originLocation}) • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg',
                   ),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${lot.availableWeightKg.toStringAsFixed(1)} kg',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          color: AppTheme.deepTeal,
-                        ),
-                      ),
-                      Text(
-                        lot.isSynced ? 'Synced' : 'Pending Sync',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: lot.isSynced ? Colors.green : Colors.orange,
-                        ),
-                      ),
-                    ],
+                  trailing: Text(
+                    '${a.availableBoxes} / ${a.allocatedBoxes} boxes',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppTheme.deepTeal,
+                    ),
                   ),
                 ),
               )),
