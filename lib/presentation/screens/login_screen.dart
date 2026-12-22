@@ -94,7 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Fish Wholesale SaaS • Online & Offline',
+                        'Fish Wholesale & Market Operations',
                         style: TextStyle(
                           fontSize: 13,
                           color: AppTheme.textMuted,

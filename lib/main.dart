@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/auth/auth_service.dart';
+import 'core/auth/user_directory_service.dart';
 import 'core/connectivity/connectivity_service.dart';
 import 'core/sync/sync_outbox.dart';
 import 'core/theme/app_theme.dart';
@@ -11,6 +12,7 @@ import 'presentation/screens/intake_screen.dart';
 import 'presentation/screens/ledger_screen.dart';
 import 'presentation/screens/login_screen.dart';
 import 'presentation/screens/sales_screen.dart';
+import 'presentation/screens/users_roles_screen.dart';
 import 'presentation/widgets/sync_status_banner.dart';
 
 void main() async {
@@ -18,6 +20,9 @@ void main() async {
 
   final auth = AuthService();
   await auth.initialize();
+
+  final userDirectory = UserDirectoryService();
+  await userDirectory.initialize();
 
   final connectivity = ConnectivityService();
   final syncStatus = SyncStatusNotifier();
@@ -32,6 +37,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider.value(value: userDirectory),
         ChangeNotifierProvider.value(value: connectivity),
         ChangeNotifierProvider.value(value: syncStatus),
         ChangeNotifierProvider.value(value: repository),
@@ -48,7 +54,7 @@ class MeenFlowApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final isAuthenticated = context.watch<AuthService>().isAuthenticated;
     return MaterialApp(
-      title: 'MeenFlow • Fish Wholesale SaaS',
+      title: 'MeenFlow • Fish Wholesale Operations',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: isAuthenticated ? const MeenFlowShell() : const LoginScreen(),
@@ -71,6 +77,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
     IntakeScreen(),
     SalesScreen(),
     LedgerScreen(),
+    UsersRolesScreen(),
   ];
 
   static const _destinations = [
@@ -93,6 +100,11 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       icon: Icon(Icons.account_balance_wallet_outlined),
       selectedIcon: Icon(Icons.account_balance_wallet),
       label: 'Ledger',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.admin_panel_settings_outlined),
+      selectedIcon: Icon(Icons.admin_panel_settings),
+      label: 'Roles',
     ),
   ];
 
@@ -117,18 +129,6 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
             const Text(
               'MeenFlow',
               style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.4),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                'SaaS • Offline-First',
-                style: TextStyle(fontSize: 11),
-              ),
             ),
           ],
         ),
