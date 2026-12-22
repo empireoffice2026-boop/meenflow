@@ -26,6 +26,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
   final _bottomPriceCtrl = TextEditingController();
 
   SettlementType _settlement = SettlementType.commission;
+  final List<ConsignmentFishItem> _pendingItems = [];
 
   @override
   void dispose() {
@@ -41,29 +42,66 @@ class _IntakeScreenState extends State<IntakeScreen> {
     super.dispose();
   }
 
+  void _addFishToVehicle() {
+    final species = _speciesCtrl.text.trim();
+    final boxes = int.tryParse(_boxesCtrl.text.trim());
+    final weight = double.tryParse(_weightCtrl.text.trim());
+    final cost = double.tryParse(_costCtrl.text.trim());
+    final bottom = double.tryParse(_bottomPriceCtrl.text.trim());
+    if (species.isEmpty ||
+        boxes == null ||
+        weight == null ||
+        cost == null ||
+        bottom == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Fill Fish Species, Boxes, Weight, Cost & Bottom Price')),
+      );
+      return;
+    }
+    setState(() {
+      _pendingItems.add(ConsignmentFishItem(
+        id: '',
+        species: species,
+        totalBoxes: boxes,
+        weightKg: weight,
+        costPerKg: cost,
+        bottomPricePerKg: bottom,
+      ));
+      _speciesCtrl.clear();
+      _boxesCtrl.clear();
+      _weightCtrl.clear();
+      _costCtrl.clear();
+      _bottomPriceCtrl.clear();
+    });
+  }
+
   Future<void> _acceptVehicle() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_vehicleCtrl.text.trim().isEmpty ||
+        _originCtrl.text.trim().isEmpty ||
+        _supplierCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter Vehicle No., Origin & Supplier')),
+      );
+      return;
+    }
+    if (_pendingItems.isEmpty) {
+      _addFishToVehicle();
+      if (_pendingItems.isEmpty) return;
+    }
     await context.read<MarketOperationsService>().acceptVehicle(
           vehicleNumber: _vehicleCtrl.text,
           originLocation: _originCtrl.text,
           supplierName: _supplierCtrl.text,
           settlementType: _settlement,
           commissionPercent: double.tryParse(_commissionCtrl.text.trim()) ?? 0,
-          species: _speciesCtrl.text,
-          totalBoxes: int.parse(_boxesCtrl.text.trim()),
-          weightKg: double.parse(_weightCtrl.text.trim()),
-          costPerKg: double.parse(_costCtrl.text.trim()),
-          bottomPricePerKg: double.parse(_bottomPriceCtrl.text.trim()),
+          items: List.of(_pendingItems),
         );
     if (!mounted) return;
+    setState(() => _pendingItems.clear());
     _vehicleCtrl.clear();
     _originCtrl.clear();
     _supplierCtrl.clear();
-    _speciesCtrl.clear();
-    _boxesCtrl.clear();
-    _weightCtrl.clear();
-    _costCtrl.clear();
-    _bottomPriceCtrl.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Vehicle consignment accepted')),
     );
@@ -343,6 +381,12 @@ class _IntakeScreenState extends State<IntakeScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
+                        OutlinedButton.icon(
+                          onPressed: _addFishToVehicle,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Fish'),
+                        ),
+                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: _acceptVehicle,
                           icon: const Icon(Icons.local_shipping),
@@ -350,6 +394,21 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         ),
                       ],
                     ),
+                    if (_pendingItems.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: _pendingItems
+                            .map((item) => Chip(
+                                  label: Text(
+                                      '${item.species} • ${item.totalBoxes} boxes • ${item.weightKg}kg'),
+                                  onDeleted: () => setState(
+                                      () => _pendingItems.remove(item)),
+                                ))
+                            .toList(),
+                      ),
+                    ],
                   ],
                 ),
               ),

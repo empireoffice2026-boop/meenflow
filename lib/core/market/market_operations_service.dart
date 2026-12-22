@@ -137,11 +137,7 @@ class MarketOperationsService extends ChangeNotifier {
     required String supplierName,
     required SettlementType settlementType,
     required double commissionPercent,
-    required String species,
-    required int totalBoxes,
-    required double weightKg,
-    required double costPerKg,
-    required double bottomPricePerKg,
+    required List<ConsignmentFishItem> items,
   }) async {
     final consignment = VehicleConsignment(
       id: _uuid.v4(),
@@ -152,16 +148,16 @@ class MarketOperationsService extends ChangeNotifier {
       commissionPercent:
           settlementType == SettlementType.commission ? commissionPercent : 0,
       acceptedAt: DateTime.now(),
-      items: [
-        ConsignmentFishItem(
-          id: _uuid.v4(),
-          species: species.trim(),
-          totalBoxes: totalBoxes,
-          weightKg: weightKg,
-          costPerKg: costPerKg,
-          bottomPricePerKg: bottomPricePerKg,
-        ),
-      ],
+      items: items
+          .map((i) => ConsignmentFishItem(
+                id: _uuid.v4(),
+                species: i.species,
+                totalBoxes: i.totalBoxes,
+                weightKg: i.weightKg,
+                costPerKg: i.costPerKg,
+                bottomPricePerKg: i.bottomPricePerKg,
+              ))
+          .toList(),
     );
     _consignments.insert(0, consignment);
     await _persist();
