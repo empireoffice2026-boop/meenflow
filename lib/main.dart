@@ -12,6 +12,7 @@ import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/intake_screen.dart';
 import 'presentation/screens/ledger_screen.dart';
 import 'presentation/screens/login_screen.dart';
+import 'presentation/screens/procedure_chart_screen.dart';
 import 'presentation/screens/sales_screen.dart';
 import 'presentation/screens/users_roles_screen.dart';
 import 'presentation/widgets/sync_status_banner.dart';
@@ -77,13 +78,16 @@ class MeenFlowShell extends StatefulWidget {
 class _MeenFlowShellState extends State<MeenFlowShell> {
   int _selectedIndex = 0;
 
-  static const _screens = [
-    DashboardScreen(),
-    IntakeScreen(),
-    SalesScreen(),
-    LedgerScreen(),
-    UsersRolesScreen(),
-  ];
+  List<Widget> get _screens => [
+        const DashboardScreen(),
+        const IntakeScreen(),
+        const SalesScreen(),
+        const LedgerScreen(),
+        const UsersRolesScreen(),
+        ProcedureChartScreen(
+          onSelectTab: (index) => setState(() => _selectedIndex = index),
+        ),
+      ];
 
   static const _destinations = [
     NavigationDestination(
@@ -110,6 +114,11 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       icon: Icon(Icons.admin_panel_settings_outlined),
       selectedIcon: Icon(Icons.admin_panel_settings),
       label: 'Roles',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.account_tree_outlined),
+      selectedIcon: Icon(Icons.account_tree),
+      label: 'Procedure',
     ),
   ];
 
