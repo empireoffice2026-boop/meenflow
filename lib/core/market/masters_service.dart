@@ -338,6 +338,28 @@ class MastersService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateFishItem(String id, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    final idx = _items.indexWhere((i) => i.id == id);
+    if (idx == -1) return;
+    final old = _items[idx];
+    _items[idx] = FishItemMaster(
+      id: old.id,
+      name: trimmed,
+      defaultKgPerBox: old.defaultKgPerBox,
+      defaultBottomPrice: old.defaultBottomPrice,
+    );
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> deleteFishItem(String id) async {
+    _items.removeWhere((i) => i.id == id);
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> addMainCustomer(String name, String phone) async {
     _mainCustomers.add(MainCustomerMaster(
       id: _uuid.v4(),

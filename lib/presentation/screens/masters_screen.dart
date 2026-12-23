@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/market/market_operations_service.dart';
 import '../../core/market/masters_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/local/local_wholesale_repository.dart';
 
 class MastersScreen extends StatefulWidget {
   const MastersScreen({super.key});
@@ -123,6 +125,80 @@ class _MastersScreenState extends State<MastersScreen> {
                               title: Text(i.name,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600)),
+                              trailing: Wrap(
+                                spacing: 4,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit Fish',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () {
+                                      final ctrl =
+                                          TextEditingController(text: i.name);
+                                      showDialog(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Edit Fish Name'),
+                                          content: TextField(
+                                            controller: ctrl,
+                                            decoration: const InputDecoration(
+                                                labelText: 'Fish Name'),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx),
+                                                child: const Text('Cancel')),
+                                            ElevatedButton(
+                                              onPressed: () async {
+                                                await masters.updateFishItem(
+                                                    i.id, ctrl.text);
+                                                if (ctx.mounted) {
+                                                  Navigator.pop(ctx);
+                                                }
+                                              },
+                                              child: const Text('Save'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete Fish',
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    onPressed: () async {
+                                      final market = context
+                                          .read<MarketOperationsService>();
+                                      final repo = context
+                                          .read<LocalWholesaleRepository>();
+                                      final nameLower = i.name.toLowerCase();
+                                      final hasConsignmentTx = market
+                                          .consignments
+                                          .any((c) => c.items.any((item) => item
+                                              .species
+                                              .toLowerCase()
+                                              .contains(nameLower)));
+                                      final hasInvoiceTx = repo.invoices.any(
+                                          (inv) => inv.species
+                                              .toLowerCase()
+                                              .contains(nameLower));
+                                      if (hasConsignmentTx || hasInvoiceTx) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                                'Cannot delete: transactions exist under this fish.'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      await masters.deleteFishItem(i.id);
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
                           )),
                     ],
