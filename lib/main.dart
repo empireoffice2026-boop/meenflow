@@ -130,16 +130,30 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       appBar: AppBar(
         title: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.asset(
-                'assets/images/meenflow_logo.jpg',
-                height: 32,
-                width: 32,
-                fit: BoxFit.cover,
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.asset(
+                  'assets/images/meenflow_logo.jpg',
+                  height: 30,
+                  width: 30,
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             const Text(
               'MeenFlow',
               style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.4),
