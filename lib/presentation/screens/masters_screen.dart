@@ -12,6 +12,8 @@ class MastersScreen extends StatefulWidget {
 }
 
 class _MastersScreenState extends State<MastersScreen> {
+  final _unitNameCtrl = TextEditingController();
+  final _unitKgCtrl = TextEditingController(text: '25');
   final _itemNameCtrl = TextEditingController();
   final _itemKgCtrl = TextEditingController(text: '25');
   final _itemPriceCtrl = TextEditingController();
@@ -25,6 +27,8 @@ class _MastersScreenState extends State<MastersScreen> {
 
   @override
   void dispose() {
+    _unitNameCtrl.dispose();
+    _unitKgCtrl.dispose();
     _itemNameCtrl.dispose();
     _itemKgCtrl.dispose();
     _itemPriceCtrl.dispose();
@@ -43,17 +47,19 @@ class _MastersScreenState extends State<MastersScreen> {
     }
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Column(
         children: [
           Container(
             color: Colors.white,
             child: const TabBar(
+              isScrollable: true,
               labelColor: AppTheme.deepTeal,
               unselectedLabelColor: AppTheme.textMuted,
               indicatorColor: AppTheme.deepTeal,
               tabs: [
                 Tab(icon: Icon(Icons.set_meal), text: 'Fish Items'),
+                Tab(icon: Icon(Icons.straighten), text: 'Units'),
                 Tab(icon: Icon(Icons.store), text: 'Main Customers'),
                 Tab(icon: Icon(Icons.group), text: 'Sub-Customers'),
               ],
@@ -144,7 +150,84 @@ class _MastersScreenState extends State<MastersScreen> {
                   ),
                 ),
 
-                // Tab 2: Main Customers
+                // Tab 2: Units (Multiple Units)
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Add Unit Master',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: 2,
+                                    child: TextField(
+                                      controller: _unitNameCtrl,
+                                      decoration: const InputDecoration(
+                                          labelText:
+                                              'Unit Name (e.g. Box 50kg)'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _unitKgCtrl,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                          labelText: 'Kg Eq.'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton.icon(
+                                onPressed: () async {
+                                  final kg =
+                                      double.tryParse(_unitKgCtrl.text) ?? 1;
+                                  if (_unitNameCtrl.text.trim().isEmpty) return;
+                                  await masters.addUnit(
+                                      _unitNameCtrl.text, kg);
+                                  _unitNameCtrl.clear();
+                                },
+                                icon: const Icon(Icons.add),
+                                label: const Text('Save Unit'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ...masters.units.map((u) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              leading: const Icon(Icons.straighten,
+                                  color: AppTheme.deepTeal),
+                              title: Text(u.name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              trailing: Text(
+                                '${u.kgEquivalent.toStringAsFixed(0)} kg',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.deepTeal),
+                              ),
+                            ),
+                          )),
+                    ],
+                  ),
+                ),
+
+                // Tab 3: Main Customers
                 SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Column(

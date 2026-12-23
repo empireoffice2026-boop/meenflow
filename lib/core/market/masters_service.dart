@@ -3,6 +3,30 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+class UnitMaster {
+  final String id;
+  final String name;
+  final double kgEquivalent;
+
+  const UnitMaster({
+    required this.id,
+    required this.name,
+    this.kgEquivalent = 1.0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'kgEquivalent': kgEquivalent,
+      };
+
+  factory UnitMaster.fromJson(Map<String, dynamic> json) => UnitMaster(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        kgEquivalent: (json['kgEquivalent'] as num?)?.toDouble() ?? 1.0,
+      );
+}
+
 class FishItemMaster {
   final String id;
   final String name;
@@ -88,14 +112,17 @@ class SubCustomerMaster {
 
 class MastersService extends ChangeNotifier {
   static const _itemsKey = 'meenflow_master_items_v1';
+  static const _unitsKey = 'meenflow_master_units_v1';
   static const _mainCustKey = 'meenflow_master_main_cust_v1';
   static const _subCustKey = 'meenflow_master_sub_cust_v1';
   final Uuid _uuid = const Uuid();
 
+  List<UnitMaster> _units = [];
   List<FishItemMaster> _items = [];
   List<MainCustomerMaster> _mainCustomers = [];
   List<SubCustomerMaster> _subCustomers = [];
 
+  List<UnitMaster> get units => List.unmodifiable(_units);
   List<FishItemMaster> get items => List.unmodifiable(_items);
   List<MainCustomerMaster> get mainCustomers =>
       List.unmodifiable(_mainCustomers);
@@ -103,9 +130,16 @@ class MastersService extends ChangeNotifier {
 
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
+    final uRaw = prefs.getString(_unitsKey);
     final iRaw = prefs.getString(_itemsKey);
     final mRaw = prefs.getString(_mainCustKey);
     final sRaw = prefs.getString(_subCustKey);
+
+    if (uRaw != null) {
+      _units = (jsonDecode(uRaw) as List)
+          .map((e) => UnitMaster.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
 
     if (iRaw != null) {
       _items = (jsonDecode(iRaw) as List)
@@ -131,6 +165,12 @@ class MastersService extends ChangeNotifier {
   }
 
   void _seedDefaults() {
+    _units = const [
+      UnitMaster(id: 'u-1', name: 'Box (25 kg)', kgEquivalent: 25),
+      UnitMaster(id: 'u-2', name: 'Box (50 kg)', kgEquivalent: 50),
+      UnitMaster(id: 'u-3', name: 'Crate (20 kg)', kgEquivalent: 20),
+      UnitMaster(id: 'u-4', name: 'Kg', kgEquivalent: 1),
+    ];
     _items = const [
       FishItemMaster(
           id: 'item-1',
@@ -165,11 +205,23 @@ class MastersService extends ChangeNotifier {
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
+        _unitsKey, jsonEncode(_units.map((e) => e.toJson()).toList()));
+    await prefs.setString(
         _itemsKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
     await prefs.setString(_mainCustKey,
         jsonEncode(_mainCustomers.map((e) => e.toJson()).toList()));
     await prefs.setString(_subCustKey,
         jsonEncode(_subCustomers.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> addUnit(String name, double kgEquivalent) async {
+    _units.add(UnitMaster(
+      id: _uuid.v4(),
+      name: name.trim(),
+      kgEquivalent: kgEquivalent,
+    ));
+    await _persist();
+    notifyListeners();
   }
 
   Future<void> addFishItem(
