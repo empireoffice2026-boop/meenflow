@@ -29,6 +29,8 @@ class _IntakeScreenState extends State<IntakeScreen> {
 
   SettlementType _settlement = SettlementType.commission;
   final List<ConsignmentFishItem> _pendingItems = [];
+  bool _withLR = true;
+  String? _selectedLrId;
 
   @override
   void dispose() {
@@ -247,10 +249,72 @@ class _IntakeScreenState extends State<IntakeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('LR & Vehicle Intake',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Vehicle Intake',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold)),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: true, label: Text('With LR')),
+                            ButtonSegment(
+                                value: false, label: Text('Without LR')),
+                          ],
+                          selected: {_withLR},
+                          onSelectionChanged: (s) =>
+                              setState(() => _withLR = s.first),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 12),
+                    if (_withLR) ...[
+                      Builder(
+                        builder: (context) {
+                          final lrList = market.consignments
+                              .where((c) => c.lrNumber.isNotEmpty)
+                              .toList();
+                          if (lrList.isEmpty) {
+                            return const Text(
+                              'No LRs recorded yet. Create an LR in the LR tab first, or switch to "Without LR".',
+                              style: TextStyle(color: AppTheme.textMuted),
+                            );
+                          }
+                          if (_selectedLrId == null ||
+                              !lrList.any((c) => c.id == _selectedLrId)) {
+                            _selectedLrId = lrList.first.id;
+                          }
+                          final selectedLr = lrList
+                              .firstWhere((c) => c.id == _selectedLrId);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                value: _selectedLrId,
+                                decoration: const InputDecoration(
+                                    labelText: 'Select LR to Match Vehicle'),
+                                items: lrList
+                                    .map((c) => DropdownMenuItem(
+                                          value: c.id,
+                                          child: Text(
+                                              'LR ${c.lrNumber} • ${c.vehicleNumber} (${c.supplierName})'),
+                                        ))
+                                    .toList(),
+                                onChanged: (v) =>
+                                    setState(() => _selectedLrId = v),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Matched: ${selectedLr.vehicleNumber} from ${selectedLr.originLocation} • ${selectedLr.items.length} fish items ready below for Bottom Price & Allocation.',
+                                style: const TextStyle(
+                                    fontSize: 13, color: AppTheme.deepTeal),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ] else ...[
                     TextFormField(
                       controller: _lrCtrl,
                       decoration: const InputDecoration(
@@ -454,6 +518,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                 ))
                             .toList(),
                       ),
+                    ],
                     ],
                   ],
                 ),
