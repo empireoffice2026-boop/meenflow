@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/auth/auth_service.dart';
 import '../../core/auth/user_directory_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/role_user.dart';
@@ -13,6 +14,7 @@ class UsersRolesScreen extends StatefulWidget {
 }
 
 class _UsersRolesScreenState extends State<UsersRolesScreen> {
+  final _companyCtrl = TextEditingController();
   final _roleNameCtrl = TextEditingController();
   final Set<AppPermission> _selectedPermissions = {AppPermission.createSales};
 
@@ -23,6 +25,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
 
   @override
   void dispose() {
+    _companyCtrl.dispose();
     _roleNameCtrl.dispose();
     _userNameCtrl.dispose();
     _userEmailCtrl.dispose();
@@ -70,6 +73,10 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
   @override
   Widget build(BuildContext context) {
     final dir = context.watch<UserDirectoryService>();
+    final auth = context.watch<AuthService>();
+    if (_companyCtrl.text.isEmpty && auth.session != null) {
+      _companyCtrl.text = auth.session!.businessName;
+    }
     if (_selectedRoleId == null && dir.roles.isNotEmpty) {
       _selectedRoleId = dir.roles.first.id;
     }
@@ -80,7 +87,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Roles & Users Management',
+            'Company Settings, Roles & Users',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -88,6 +95,40 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Company Settings',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _companyCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Company / Market Name'),
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      await context
+                          .read<AuthService>()
+                          .updateBusinessName(_companyCtrl.text);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Company name updated')),
+                      );
+                    },
+                    icon: const Icon(Icons.save),
+                    label: const Text('Save Company Name'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

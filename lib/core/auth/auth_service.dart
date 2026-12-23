@@ -55,6 +55,21 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateBusinessName(String name) async {
+    if (_session == null || name.trim().isEmpty) return;
+    _session = UserSession(
+      userId: _session!.userId,
+      tenantId: _session!.tenantId,
+      businessName: name.trim(),
+      email: _session!.email,
+      role: _session!.role,
+      roleId: _session!.roleId,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_sessionKey, jsonEncode(_session!.toJson()));
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     _session = null;
     final prefs = await SharedPreferences.getInstance();
