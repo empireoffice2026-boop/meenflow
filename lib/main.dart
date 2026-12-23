@@ -181,7 +181,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 64,
+        toolbarHeight: 72,
         backgroundColor: Colors.white,
         foregroundColor: AppTheme.deepTeal,
         elevation: 1,
@@ -190,8 +190,27 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
           children: [
             Image.asset(
               'assets/images/meenflow_logo.jpg',
-              height: 46,
+              height: 58,
               fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 14),
+            Container(
+              height: 32,
+              width: 1.5,
+              color: Colors.grey.shade300,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                context.watch<AuthService>().session?.businessName ??
+                    'MeenFlow',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.deepTeal,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
