@@ -251,6 +251,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
+              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
               selectedIndex: safeIndex,
               onDestinationSelected: (i) => setState(() => _selectedIndex = i),
               destinations: tabs.map((t) => t.dest).toList(),
