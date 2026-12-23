@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../../core/auth/user_directory_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -31,10 +32,17 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
+      final dir = context.read<UserDirectoryService>();
+      final email = _emailCtrl.text.trim().toLowerCase();
+      final matchedUser = dir.users.where((u) => u.email.toLowerCase() == email).firstOrNull;
+      final roleId = matchedUser?.roleId ?? 'role-owner';
+      final roleName = dir.roleById(roleId)?.name ?? 'Owner';
       await context.read<AuthService>().signIn(
             businessName: _businessCtrl.text,
             email: _emailCtrl.text,
             password: _passwordCtrl.text,
+            role: roleName,
+            roleId: roleId,
           );
     } catch (e) {
       if (!mounted) return;

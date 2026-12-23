@@ -8,6 +8,7 @@ import 'core/market/market_operations_service.dart';
 import 'core/sync/sync_outbox.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local/local_wholesale_repository.dart';
+import 'domain/entities/role_user.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/intake_screen.dart';
 import 'presentation/screens/ledger_screen.dart';
@@ -78,53 +79,89 @@ class MeenFlowShell extends StatefulWidget {
 class _MeenFlowShellState extends State<MeenFlowShell> {
   int _selectedIndex = 0;
 
-  List<Widget> get _screens => [
-        const DashboardScreen(),
-        const IntakeScreen(),
-        const SalesScreen(),
-        const LedgerScreen(),
-        const UsersRolesScreen(),
-        ProcedureChartScreen(
-          onSelectTab: (index) => setState(() => _selectedIndex = index),
-        ),
-      ];
+  List<({Widget screen, NavigationDestination dest})> _buildTabs(
+      BuildContext context) {
+    final session = context.watch<AuthService>().session;
+    final dir = context.watch<UserDirectoryService>();
+    final role = session != null ? dir.roleById(session.roleId) : null;
+    bool can(AppPermission p) => role?.has(p) ?? true;
 
-  static const _destinations = [
-    NavigationDestination(
-      icon: Icon(Icons.dashboard_outlined),
-      selectedIcon: Icon(Icons.dashboard),
-      label: 'Dashboard',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.anchor_outlined),
-      selectedIcon: Icon(Icons.anchor),
-      label: 'Intake',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.point_of_sale_outlined),
-      selectedIcon: Icon(Icons.point_of_sale),
-      label: 'Billing',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.account_balance_wallet_outlined),
-      selectedIcon: Icon(Icons.account_balance_wallet),
-      label: 'Ledger',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.admin_panel_settings_outlined),
-      selectedIcon: Icon(Icons.admin_panel_settings),
-      label: 'Roles',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.account_tree_outlined),
-      selectedIcon: Icon(Icons.account_tree),
-      label: 'Procedure',
-    ),
-  ];
+    final tabs = <({Widget screen, NavigationDestination dest})>[
+      (
+        screen: const DashboardScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.dashboard_outlined),
+          selectedIcon: Icon(Icons.dashboard),
+          label: 'Dashboard',
+        ),
+      ),
+    ];
+
+    if (can(AppPermission.acceptVehicles) ||
+        can(AppPermission.allocateBoxes) ||
+        can(AppPermission.setBottomPrice)) {
+      tabs.add((
+        screen: const IntakeScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.anchor_outlined),
+          selectedIcon: Icon(Icons.anchor),
+          label: 'Intake',
+        ),
+      ));
+    }
+
+    if (can(AppPermission.createSales)) {
+      tabs.add((
+        screen: const SalesScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.point_of_sale_outlined),
+          selectedIcon: Icon(Icons.point_of_sale),
+          label: 'Billing',
+        ),
+      ));
+    }
+
+    if (can(AppPermission.manageCustomers) || can(AppPermission.viewAccounts)) {
+      tabs.add((
+        screen: const LedgerScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.account_balance_wallet_outlined),
+          selectedIcon: Icon(Icons.account_balance_wallet),
+          label: 'Ledger',
+        ),
+      ));
+    }
+
+    if (can(AppPermission.manageUsers)) {
+      tabs.add((
+        screen: const UsersRolesScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.admin_panel_settings_outlined),
+          selectedIcon: Icon(Icons.admin_panel_settings),
+          label: 'Roles',
+        ),
+      ));
+    }
+
+    tabs.add((
+      screen: ProcedureChartScreen(
+        onSelectTab: (index) => setState(() => _selectedIndex = index),
+      ),
+      dest: const NavigationDestination(
+        icon: Icon(Icons.account_tree_outlined),
+        selectedIcon: Icon(Icons.account_tree),
+        label: 'Procedure',
+      ),
+    ));
+
+    return tabs;
+  }
 
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 760;
+    final tabs = _buildTabs(context);
+    final safeIndex = _selectedIndex.clamp(0, tabs.length - 1);
 
     return Scaffold(
       appBar: AppBar(
@@ -181,19 +218,19 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
               children: [
                 if (isWide)
                   NavigationRail(
-                    selectedIndex: _selectedIndex,
+                    selectedIndex: safeIndex,
                     onDestinationSelected: (i) =>
                         setState(() => _selectedIndex = i),
                     labelType: NavigationRailLabelType.all,
-                    destinations: _destinations
-                        .map((d) => NavigationRailDestination(
-                              icon: d.icon,
-                              selectedIcon: d.selectedIcon,
-                              label: Text(d.label),
+                    destinations: tabs
+                        .map((t) => NavigationRailDestination(
+                              icon: t.dest.icon,
+                              selectedIcon: t.dest.selectedIcon,
+                              label: Text(t.dest.label),
                             ))
                         .toList(),
                   ),
-                Expanded(child: _screens[_selectedIndex]),
+                Expanded(child: tabs[safeIndex].screen),
               ],
             ),
           ),
@@ -202,9 +239,9 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
-              selectedIndex: _selectedIndex,
+              selectedIndex: safeIndex,
               onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-              destinations: _destinations,
+              destinations: tabs.map((t) => t.dest).toList(),
             ),
     );
   }

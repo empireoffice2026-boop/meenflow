@@ -4,6 +4,7 @@ class UserSession {
   final String businessName;
   final String email;
   final String role;
+  final String roleId;
 
   const UserSession({
     required this.userId,
@@ -11,6 +12,7 @@ class UserSession {
     required this.businessName,
     required this.email,
     required this.role,
+    this.roleId = 'role-owner',
   });
 
   Map<String, dynamic> toJson() => {
@@ -19,6 +21,7 @@ class UserSession {
         'businessName': businessName,
         'email': email,
         'role': role,
+        'roleId': roleId,
       };
 
   factory UserSession.fromJson(Map<String, dynamic> json) => UserSession(
@@ -27,5 +30,6 @@ class UserSession {
         businessName: json['businessName'] as String,
         email: json['email'] as String,
         role: json['role'] as String,
+        roleId: json['roleId'] as String? ?? 'role-owner',
       );
 }

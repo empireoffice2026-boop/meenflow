@@ -28,6 +28,7 @@ class AuthService extends ChangeNotifier {
     required String email,
     required String password,
     String role = 'Owner',
+    String roleId = 'role-owner',
   }) async {
     if (email.trim().isEmpty || password.trim().length < 4) {
       throw ArgumentError('Enter a valid email and password (min 4 chars).');
@@ -46,6 +47,7 @@ class AuthService extends ChangeNotifier {
           : businessName.trim(),
       email: email.trim(),
       role: role,
+      roleId: roleId,
     );
 
     final prefs = await SharedPreferences.getInstance();
