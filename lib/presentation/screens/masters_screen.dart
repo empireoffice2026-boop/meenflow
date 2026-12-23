@@ -56,7 +56,7 @@ class _MastersScreenState extends State<MastersScreen> {
     }
 
     return DefaultTabController(
-      length: 5,
+      length: 4,
       child: Column(
         children: [
           Container(
@@ -68,7 +68,6 @@ class _MastersScreenState extends State<MastersScreen> {
               indicatorColor: AppTheme.deepTeal,
               tabs: [
                 Tab(icon: Icon(Icons.set_meal), text: 'Fish Items'),
-                Tab(icon: Icon(Icons.straighten), text: 'Units'),
                 Tab(icon: Icon(Icons.local_shipping), text: 'Suppliers'),
                 Tab(icon: Icon(Icons.store), text: 'Main Customers'),
                 Tab(icon: Icon(Icons.group), text: 'Sub-Customers'),
@@ -160,83 +159,7 @@ class _MastersScreenState extends State<MastersScreen> {
                   ),
                 ),
 
-                // Tab 2: Units (Multiple Units)
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Add Unit Master',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    flex: 2,
-                                    child: TextField(
-                                      controller: _unitNameCtrl,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Unit Name'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _unitKgCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Kg Eq.'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  final kg =
-                                      double.tryParse(_unitKgCtrl.text) ?? 1;
-                                  if (_unitNameCtrl.text.trim().isEmpty) return;
-                                  await masters.addUnit(
-                                      _unitNameCtrl.text, kg);
-                                  _unitNameCtrl.clear();
-                                },
-                                icon: const Icon(Icons.add),
-                                label: const Text('Save Unit'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...masters.units.map((u) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.straighten,
-                                  color: AppTheme.deepTeal),
-                              title: Text(u.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              trailing: Text(
-                                '${u.kgEquivalent.toStringAsFixed(0)} kg',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.deepTeal),
-                              ),
-                            ),
-                          )),
-                    ],
-                  ),
-                ),
-
-                // Tab 3: Suppliers & Commission
+                // Tab 2: Suppliers & Commission
                 SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Column(
