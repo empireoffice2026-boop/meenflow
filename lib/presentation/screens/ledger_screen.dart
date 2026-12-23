@@ -81,7 +81,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         child: TextField(
                           controller: _partyCtrl,
                           decoration: const InputDecoration(
-                              labelText: 'Customer / Party Name'),
+                              labelText: 'Customer Name'),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -102,7 +102,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         child: TextField(
                           controller: _noteCtrl,
                           decoration: const InputDecoration(
-                              labelText: 'Note (e.g. UPI Ref / Cash)'),
+                              labelText: 'Note (UPI / Cash)'),
                         ),
                       ),
                       const SizedBox(width: 12),

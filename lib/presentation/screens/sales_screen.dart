@@ -179,6 +179,7 @@ class _SalesScreenState extends State<SalesScreen> {
                           // 1. Main Customer & Sub-Customer
                           if (masters.mainCustomers.isNotEmpty)
                             DropdownButtonFormField<String>(
+                              isExpanded: true,
                               value: _selectedMainCustomerId,
                               decoration: const InputDecoration(
                                   labelText: '1. Main Customer'),
@@ -200,6 +201,7 @@ class _SalesScreenState extends State<SalesScreen> {
                           const SizedBox(height: 12),
                           if (filteredSubs.isNotEmpty)
                             DropdownButtonFormField<String>(
+                              isExpanded: true,
                               value: filteredSubs.any(
                                       (s) => s.id == _selectedSubCustomerId)
                                   ? _selectedSubCustomerId
@@ -222,6 +224,7 @@ class _SalesScreenState extends State<SalesScreen> {
                           const SizedBox(height: 12),
                           // 2. Item (Allocated Stock)
                           DropdownButtonFormField<String>(
+                            isExpanded: true,
                             value: activeAllocs
                                     .any((a) => a.id == _selectedAllocationId)
                                 ? _selectedAllocationId

@@ -450,26 +450,38 @@ class _IntakeScreenState extends State<IntakeScreen> {
                           style: const TextStyle(
                               fontSize: 12, color: AppTheme.textMuted)),
                       const Divider(),
-                      ...c.items.map((item) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(item.species,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                            subtitle: Text(
-                                '${item.remainingBoxes}/${item.totalBoxes} boxes unallocated • Bottom Price: ₹${item.bottomPricePerKg.toStringAsFixed(0)}/kg'),
-                            trailing: Wrap(
-                              spacing: 8,
+                      ...c.items.map((item) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                OutlinedButton(
-                                  onPressed: () =>
-                                      _showBottomPriceDialog(c, item),
-                                  child: const Text('Bottom Price'),
+                                Text(item.species,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 15)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${item.remainingBoxes}/${item.totalBoxes} boxes unallocated • Bottom ₹${item.bottomPricePerKg.toStringAsFixed(0)}/kg',
+                                  style: const TextStyle(
+                                      fontSize: 13, color: AppTheme.textMuted),
                                 ),
-                                ElevatedButton(
-                                  onPressed: item.remainingBoxes > 0
-                                      ? () => _showAllocateDialog(c, item)
-                                      : null,
-                                  child: const Text('Allocate'),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    OutlinedButton(
+                                      onPressed: () =>
+                                          _showBottomPriceDialog(c, item),
+                                      child: const Text('Bottom Price'),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: item.remainingBoxes > 0
+                                          ? () => _showAllocateDialog(c, item)
+                                          : null,
+                                      child: const Text('Allocate'),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),

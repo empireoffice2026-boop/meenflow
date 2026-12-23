@@ -174,8 +174,7 @@ class _MastersScreenState extends State<MastersScreen> {
                                     child: TextField(
                                       controller: _unitNameCtrl,
                                       decoration: const InputDecoration(
-                                          labelText:
-                                              'Unit Name (e.g. Box 50kg)'),
+                                          labelText: 'Unit Name'),
                                     ),
                                   ),
                                   const SizedBox(width: 10),

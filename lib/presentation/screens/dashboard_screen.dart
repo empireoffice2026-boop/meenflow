@@ -296,6 +296,12 @@ class DashboardScreen extends StatelessWidget {
                               ],
                             ),
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
                           Text(
                             '${a.availableBoxes} / ${a.allocatedBoxes} boxes',
                             style: const TextStyle(
@@ -304,14 +310,12 @@ class DashboardScreen extends StatelessWidget {
                               color: AppTheme.deepTeal,
                             ),
                           ),
-                          if (a.availableBoxes > 0) ...[
-                            const SizedBox(width: 8),
+                          if (a.availableBoxes > 0)
                             OutlinedButton(
                               onPressed: () =>
                                   market.returnUnsoldBoxes(a.id),
                               child: const Text('Return Unsold'),
                             ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 10),

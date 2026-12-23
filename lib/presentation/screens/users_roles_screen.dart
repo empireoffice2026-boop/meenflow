@@ -158,6 +158,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: DropdownButtonFormField<String>(
+                          isExpanded: true,
                           value: _selectedRoleId,
                           decoration: const InputDecoration(labelText: 'Role'),
                           items: dir.roles
@@ -187,7 +188,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                           controller: _userPassCtrl,
                           obscureText: true,
                           decoration: const InputDecoration(
-                              labelText: 'Password (min 4 chars)'),
+                              labelText: 'Password'),
                         ),
                       ),
                     ],

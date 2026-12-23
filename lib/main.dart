@@ -100,7 +100,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
         dest: const NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
           selectedIcon: Icon(Icons.dashboard),
-          label: 'Dashboard',
+          label: 'Home',
         ),
       ),
     ];
@@ -166,7 +166,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       dest: const NavigationDestination(
         icon: Icon(Icons.account_tree_outlined),
         selectedIcon: Icon(Icons.account_tree),
-        label: 'Procedure',
+        label: 'Flow',
       ),
     ));
 
