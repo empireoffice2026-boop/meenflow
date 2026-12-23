@@ -374,7 +374,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                             controller: _bottomPriceCtrl,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                                labelText: 'Bottom Price / kg (₹)'),
+                                labelText: 'Bottom ₹/kg'),
                             validator: (v) => double.tryParse(v ?? '') == null
                                 ? 'Price'
                                 : null,

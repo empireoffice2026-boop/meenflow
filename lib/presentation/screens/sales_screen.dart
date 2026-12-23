@@ -125,8 +125,9 @@ class _SalesScreenState extends State<SalesScreen> {
       _selectedAllocationId = activeAllocs.first.id;
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -312,6 +313,7 @@ class _SalesScreenState extends State<SalesScreen> {
               )),
         ],
       ),
+    ),
     );
   }
 }

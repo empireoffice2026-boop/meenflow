@@ -54,8 +54,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
     final repo = context.watch<LocalWholesaleRepository>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -141,6 +142,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
               )),
         ],
       ),
+    ),
     );
   }
 }

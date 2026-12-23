@@ -145,11 +145,16 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(7),
-                child: Image.asset(
-                  'assets/images/meenflow_logo.jpg',
+                child: SizedBox(
                   height: 30,
                   width: 30,
-                  fit: BoxFit.contain,
+                  child: FittedBox(
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    child: Image.asset(
+                      'assets/images/meenflow_logo.jpg',
+                    ),
+                  ),
                 ),
               ),
             ),
