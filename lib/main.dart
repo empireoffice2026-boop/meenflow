@@ -16,6 +16,7 @@ import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/intake_screen.dart';
 import 'presentation/screens/ledger_screen.dart';
 import 'presentation/screens/login_screen.dart';
+import 'presentation/screens/lr_screen.dart';
 import 'presentation/screens/masters_screen.dart';
 import 'presentation/screens/procedure_chart_screen.dart';
 import 'presentation/screens/sales_screen.dart';
@@ -114,6 +115,14 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
     if (can(AppPermission.acceptVehicles) ||
         can(AppPermission.allocateBoxes) ||
         can(AppPermission.setBottomPrice)) {
+      tabs.add((
+        screen: const LRScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.receipt_long_outlined),
+          selectedIcon: Icon(Icons.receipt_long),
+          label: 'LR',
+        ),
+      ));
       tabs.add((
         screen: const IntakeScreen(),
         dest: const NavigationDestination(
