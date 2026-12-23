@@ -207,20 +207,24 @@ class _SalesScreenState extends State<SalesScreen> {
                                           : null,
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: TextFormField(
                                   controller: _rateCtrl,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Rate / kg (₹)'),
+                                      labelText: 'Rate ₹/kg'),
                                   validator: (v) =>
                                       double.tryParse(v ?? '') == null
                                           ? 'Enter rate'
                                           : null,
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
                               Expanded(
                                 child: TextFormField(
                                   controller: _cratesCtrl,
@@ -229,11 +233,7 @@ class _SalesScreenState extends State<SalesScreen> {
                                       labelText: 'Boxes'),
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: DropdownButtonFormField<String>(
                                   value: _paymentMode,
@@ -252,19 +252,17 @@ class _SalesScreenState extends State<SalesScreen> {
                                       setState(() => _paymentMode = v ?? 'Cash'),
                                 ),
                               ),
-                              if (_paymentMode == 'Credit') ...[
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _paidCtrl,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Advance Paid (₹)'),
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
+                          if (_paymentMode == 'Credit') ...[
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _paidCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                  labelText: 'Advance Paid (₹)'),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           Align(
                             alignment: Alignment.centerRight,
