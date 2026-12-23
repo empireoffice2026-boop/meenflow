@@ -92,6 +92,10 @@ class _SalesScreenState extends State<SalesScreen> {
 
     try {
       await repo.recordSale(invoice);
+      await market.recordAllocatedSale(
+        alloc.id,
+        int.tryParse(_cratesCtrl.text.trim()) ?? 0,
+      );
       if (!mounted) return;
       _mainCustomerCtrl.clear();
       _subCustomerCtrl.clear();

@@ -258,4 +258,16 @@ class MarketOperationsService extends ChangeNotifier {
     await _persist();
     notifyListeners();
   }
+
+  /// Deducts sold boxes from a salesperson's allocation when a bill is generated.
+  Future<void> recordAllocatedSale(String allocationId, int boxesSold) async {
+    if (boxesSold <= 0) return;
+    final aIndex = _allocations.indexWhere((a) => a.id == allocationId);
+    if (aIndex == -1) return;
+    final alloc = _allocations[aIndex];
+    final newSold = (alloc.soldBoxes + boxesSold).clamp(0, alloc.allocatedBoxes);
+    _allocations[aIndex] = alloc.copyWith(soldBoxes: newSold);
+    await _persist();
+    notifyListeners();
+  }
 }
