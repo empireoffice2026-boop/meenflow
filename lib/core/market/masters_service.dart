@@ -150,18 +150,21 @@ class SubCustomerMaster {
 class MastersService extends ChangeNotifier {
   static const _itemsKey = 'meenflow_master_items_v1';
   static const _unitsKey = 'meenflow_master_units_v1';
+  static const _originsKey = 'meenflow_master_origins_v1';
   static const _suppliersKey = 'meenflow_master_suppliers_v1';
   static const _mainCustKey = 'meenflow_master_main_cust_v1';
   static const _subCustKey = 'meenflow_master_sub_cust_v1';
   final Uuid _uuid = const Uuid();
 
   List<UnitMaster> _units = [];
+  List<String> _origins = [];
   List<SupplierMaster> _suppliers = [];
   List<FishItemMaster> _items = [];
   List<MainCustomerMaster> _mainCustomers = [];
   List<SubCustomerMaster> _subCustomers = [];
 
   List<UnitMaster> get units => List.unmodifiable(_units);
+  List<String> get origins => List.unmodifiable(_origins);
   List<SupplierMaster> get suppliers => List.unmodifiable(_suppliers);
   List<FishItemMaster> get items => List.unmodifiable(_items);
   List<MainCustomerMaster> get mainCustomers =>
@@ -171,6 +174,7 @@ class MastersService extends ChangeNotifier {
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     final uRaw = prefs.getString(_unitsKey);
+    final oRaw = prefs.getString(_originsKey);
     final supRaw = prefs.getString(_suppliersKey);
     final iRaw = prefs.getString(_itemsKey);
     final mRaw = prefs.getString(_mainCustKey);
@@ -180,6 +184,9 @@ class MastersService extends ChangeNotifier {
       _units = (jsonDecode(uRaw) as List)
           .map((e) => UnitMaster.fromJson(e as Map<String, dynamic>))
           .toList();
+    }
+    if (oRaw != null) {
+      _origins = (jsonDecode(oRaw) as List).cast<String>();
     }
     if (supRaw != null) {
       _suppliers = (jsonDecode(supRaw) as List)
@@ -211,6 +218,7 @@ class MastersService extends ChangeNotifier {
   }
 
   void _seedDefaults() {
+    _origins = ['Goa', 'Ernakulam', 'Mangalore', 'Kozhikode'];
     _suppliers = const [
       SupplierMaster(
         id: 'sup-1',
@@ -270,6 +278,7 @@ class MastersService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         _unitsKey, jsonEncode(_units.map((e) => e.toJson()).toList()));
+    await prefs.setString(_originsKey, jsonEncode(_origins));
     await prefs.setString(
         _suppliersKey, jsonEncode(_suppliers.map((e) => e.toJson()).toList()));
     await prefs.setString(
@@ -278,6 +287,14 @@ class MastersService extends ChangeNotifier {
         jsonEncode(_mainCustomers.map((e) => e.toJson()).toList()));
     await prefs.setString(_subCustKey,
         jsonEncode(_subCustomers.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> addOrigin(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || _origins.contains(trimmed)) return;
+    _origins.add(trimmed);
+    await _persist();
+    notifyListeners();
   }
 
   Future<void> addSupplier({

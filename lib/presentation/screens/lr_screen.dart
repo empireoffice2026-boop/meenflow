@@ -164,7 +164,7 @@ class _LRScreenState extends State<LRScreen> {
                           TextField(
                             controller: _lrCtrl,
                             decoration: const InputDecoration(
-                                labelText: 'LR Number (from WhatsApp)'),
+                                labelText: 'LR Number'),
                           ),
                           const SizedBox(height: 10),
                           if (masters.suppliers.isNotEmpty) ...[
@@ -331,13 +331,27 @@ class _LRScreenState extends State<LRScreen> {
                       const SizedBox(height: 8),
                       ...market.consignments.map((c) => Card(
                             margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
+                            child: ExpansionTile(
                               leading: const Icon(Icons.receipt_long,
                                   color: AppTheme.deepTeal),
                               title: Text(
                                   '${c.lrNumber.isNotEmpty ? 'LR ${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
                               subtitle: Text(
                                   '${c.supplierName} (${c.originLocation}) • ${c.items.length} batches'),
+                              children: c.items
+                                  .map((item) => ListTile(
+                                        dense: true,
+                                        title: Text(item.species),
+                                        subtitle: Text(
+                                            '${item.totalBoxes} boxes • ${item.weightKg.toStringAsFixed(1)} kg'),
+                                        trailing: Text(
+                                          '${item.remainingBoxes} unallocated',
+                                          style: const TextStyle(
+                                              color: AppTheme.deepTeal,
+                                              fontWeight: FontWeight.w600),
+                                        ),
+                                      ))
+                                  .toList(),
                             ),
                           )),
                     ],
