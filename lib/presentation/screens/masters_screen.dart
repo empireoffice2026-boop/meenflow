@@ -16,6 +16,7 @@ class MastersScreen extends StatefulWidget {
 class _MastersScreenState extends State<MastersScreen> {
   final _unitNameCtrl = TextEditingController();
   final _unitKgCtrl = TextEditingController(text: '25');
+  final _originNameCtrl = TextEditingController();
   final _supNameCtrl = TextEditingController();
   final _supPhoneCtrl = TextEditingController();
   final _supOriginCtrl = TextEditingController();
@@ -36,6 +37,7 @@ class _MastersScreenState extends State<MastersScreen> {
   void dispose() {
     _unitNameCtrl.dispose();
     _unitKgCtrl.dispose();
+    _originNameCtrl.dispose();
     _supNameCtrl.dispose();
     _supPhoneCtrl.dispose();
     _supOriginCtrl.dispose();
@@ -58,7 +60,7 @@ class _MastersScreenState extends State<MastersScreen> {
     }
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Column(
         children: [
           Container(
@@ -71,6 +73,7 @@ class _MastersScreenState extends State<MastersScreen> {
               tabs: [
                 Tab(icon: Icon(Icons.set_meal), text: 'Fish Items'),
                 Tab(icon: Icon(Icons.local_shipping), text: 'Suppliers'),
+                Tab(icon: Icon(Icons.location_on), text: 'Origins'),
                 Tab(icon: Icon(Icons.store), text: 'Main Customers'),
                 Tab(icon: Icon(Icons.group), text: 'Sub-Customers'),
               ],
@@ -402,6 +405,121 @@ class _MastersScreenState extends State<MastersScreen> {
                                         return;
                                       }
                                       await masters.deleteSupplier(s.id);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )),
+                    ],
+                  ),
+                ),
+
+                // Tab 3: Origins Master
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _originNameCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Origin Name (e.g. Goa)'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              ElevatedButton.icon(
+                                onPressed: () async {
+                                  if (_originNameCtrl.text.trim().isEmpty) {
+                                    return;
+                                  }
+                                  await masters
+                                      .addOrigin(_originNameCtrl.text);
+                                  _originNameCtrl.clear();
+                                },
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ...masters.origins.map((o) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              leading: const Icon(Icons.location_on,
+                                  color: AppTheme.deepTeal),
+                              title: Text(o,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              trailing: Wrap(
+                                spacing: 4,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit Origin',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () {
+                                      final ctrl =
+                                          TextEditingController(text: o);
+                                      showDialog(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Edit Origin'),
+                                          content: TextField(
+                                            controller: ctrl,
+                                            decoration: const InputDecoration(
+                                                labelText: 'Origin Name'),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx),
+                                                child: const Text('Cancel')),
+                                            ElevatedButton(
+                                              onPressed: () async {
+                                                await masters.updateOrigin(
+                                                    o, ctrl.text);
+                                                if (ctx.mounted) {
+                                                  Navigator.pop(ctx);
+                                                }
+                                              },
+                                              child: const Text('Save'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete Origin',
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    onPressed: () async {
+                                      final hasTx = context
+                                          .read<MarketOperationsService>()
+                                          .consignments
+                                          .any((c) =>
+                                              c.originLocation.toLowerCase() ==
+                                              o.toLowerCase());
+                                      if (hasTx) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                                'Cannot delete: vehicles exist under this origin.'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      await masters.deleteOrigin(o);
                                     },
                                   ),
                                 ],
