@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/auth/auth_service.dart';
 import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
@@ -14,7 +13,6 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = context.watch<AuthService>().session;
     final repo = context.watch<LocalWholesaleRepository>();
     final market = context.watch<MarketOperationsService>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
@@ -78,9 +76,9 @@ class DashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    session?.businessName ?? 'MeenFlow Market',
-                    style: const TextStyle(
+                  const Text(
+                    'Market Operations & Accounts',
+                    style: TextStyle(
                       color: Colors.white,
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
@@ -88,7 +86,7 @@ class DashboardScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Signed in as ${session?.email ?? 'Owner'} (${session?.role ?? 'Admin'})',
+                    'Today\'s Overview • Live Stock, Billing & Receivables',
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.85),
                       fontSize: 13,
