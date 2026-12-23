@@ -44,6 +44,21 @@ class _LRScreenState extends State<LRScreen> {
     super.dispose();
   }
 
+  String _supplierCode(String name) {
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return 'SUP';
+    if (words.length == 1) {
+      return words.first
+          .substring(0, words.first.length >= 3 ? 3 : words.first.length)
+          .toUpperCase();
+    }
+    return words.map((w) => w[0].toUpperCase()).take(4).join();
+  }
+
   void _addItem() {
     final speciesBase = _speciesCtrl.text.trim();
     final boxes = int.tryParse(_boxesCtrl.text.trim());
@@ -56,9 +71,11 @@ class _LRScreenState extends State<LRScreen> {
       );
       return;
     }
+    final supCode = _supplierCode(_supplierCtrl.text);
     final lrTag =
         _lrCtrl.text.trim().isNotEmpty ? ' [LR ${_lrCtrl.text.trim()}]' : '';
-    final batchName = '$speciesBase • ${weight.toStringAsFixed(0)}kg$lrTag';
+    final batchName =
+        '$supCode $speciesBase ${weight.toStringAsFixed(0)}kg$lrTag';
     setState(() {
       _pendingItems.add(ConsignmentFishItem(
         id: '',
@@ -182,6 +199,12 @@ class _LRScreenState extends State<LRScreen> {
                             ),
                             const SizedBox(height: 10),
                           ],
+                          TextField(
+                            controller: _supplierCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'Supplier Name'),
+                          ),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
                               Expanded(
