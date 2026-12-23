@@ -94,6 +94,33 @@ class DashboardScreen extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
+                  if (onSelectTab != null) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () => onSelectTab!(1),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppTheme.deepTeal,
+                          ),
+                          icon: const Icon(Icons.local_shipping, size: 18),
+                          label: const Text('Accept Vehicle'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () => onSelectTab!(2),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.coralOrange,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.point_of_sale, size: 18),
+                          label: const Text('New Bill'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -191,6 +218,39 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(height: 24),
             ],
 
+            const Text(
+              'Vehicle Arrivals & Settlement',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ...market.consignments.map((c) {
+              final boxesLeft =
+                  c.items.fold<int>(0, (s, i) => s + i.remainingBoxes);
+              final totalB = c.items.fold<int>(0, (s, i) => s + i.totalBoxes);
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppTheme.deepTeal.withOpacity(0.1),
+                    child: const Icon(Icons.local_shipping,
+                        color: AppTheme.deepTeal),
+                  ),
+                  title: Text('${c.vehicleNumber} • ${c.originLocation}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                      '${c.supplierName} • ${c.settlementType == SettlementType.commission ? 'Commission ${c.commissionPercent.toStringAsFixed(0)}%' : 'Cash'}'),
+                  trailing: Text('$boxesLeft / $totalB boxes',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.deepTeal)),
+                ),
+              );
+            }),
+            const SizedBox(height: 20),
             const Text(
               'Salesperson Allocated Stock',
               style: TextStyle(
