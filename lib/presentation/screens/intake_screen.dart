@@ -251,38 +251,37 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _vehicleCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'Vehicle No. (e.g. GA-07-T-4421)'),
-                            validator: (v) =>
-                                v == null || v.trim().isEmpty ? 'Required' : null,
+                            decoration:
+                                const InputDecoration(labelText: 'Vehicle No.'),
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Required'
+                                : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: TextFormField(
                             controller: _originCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'Origin (e.g. Goa, Ernakulam)'),
-                            validator: (v) =>
-                                v == null || v.trim().isEmpty ? 'Required' : null,
+                            decoration:
+                                const InputDecoration(labelText: 'Origin'),
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Required'
+                                : null,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _supplierCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Supplier / Agent Name'),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(
-                          flex: 2,
-                          child: TextFormField(
-                            controller: _supplierCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'Supplier / Agent Name'),
-                            validator: (v) =>
-                                v == null || v.trim().isEmpty ? 'Required' : null,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: DropdownButtonFormField<SettlementType>(
                             value: _settlement,
@@ -298,12 +297,12 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                 child: Text('Cash'),
                               ),
                             ],
-                            onChanged: (v) => setState(
-                                () => _settlement = v ?? SettlementType.commission),
+                            onChanged: (v) => setState(() =>
+                                _settlement = v ?? SettlementType.commission),
                           ),
                         ),
                         if (_settlement == SettlementType.commission) ...[
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: TextFormField(
                               controller: _commissionCtrl,
@@ -315,20 +314,17 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _speciesCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'Fish Species'),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(
-                          flex: 2,
-                          child: TextFormField(
-                            controller: _speciesCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Fish Species'),
-                            validator: (v) =>
-                                v == null || v.trim().isEmpty ? 'Required' : null,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: TextFormField(
                             controller: _boxesCtrl,
@@ -340,7 +336,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: TextFormField(
                             controller: _weightCtrl,
@@ -354,7 +350,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
@@ -362,31 +358,36 @@ class _IntakeScreenState extends State<IntakeScreen> {
                             controller: _costCtrl,
                             keyboardType: TextInputType.number,
                             decoration:
-                                const InputDecoration(labelText: 'Cost / kg (₹)'),
+                                const InputDecoration(labelText: 'Cost ₹/kg'),
                             validator: (v) => double.tryParse(v ?? '') == null
                                 ? 'Cost'
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: TextFormField(
                             controller: _bottomPriceCtrl,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                                labelText: 'Bottom ₹/kg'),
+                            decoration:
+                                const InputDecoration(labelText: 'Bottom ₹/kg'),
                             validator: (v) => double.tryParse(v ?? '') == null
                                 ? 'Price'
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
                         OutlinedButton.icon(
                           onPressed: _addFishToVehicle,
                           icon: const Icon(Icons.add),
                           label: const Text('Add Fish'),
                         ),
-                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: _acceptVehicle,
                           icon: const Icon(Icons.local_shipping),
