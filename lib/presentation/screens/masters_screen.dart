@@ -307,10 +307,104 @@ class _MastersScreenState extends State<MastersScreen> {
                                       fontWeight: FontWeight.w600)),
                               subtitle: Text(
                                   '${s.originLocation} • ${s.phone.isEmpty ? 'No phone' : s.phone}'),
-                              trailing: Chip(
-                                label: Text(s.isCommission
-                                    ? 'Comm ${s.defaultCommissionPercent.toStringAsFixed(0)}%'
-                                    : 'Cash'),
+                              trailing: Wrap(
+                                spacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Chip(
+                                    label: Text(s.isCommission
+                                        ? 'Comm ${s.defaultCommissionPercent.toStringAsFixed(0)}%'
+                                        : 'Cash'),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Edit Supplier',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () {
+                                      final nCtrl = TextEditingController(
+                                          text: s.name);
+                                      final pCtrl = TextEditingController(
+                                          text: s.phone);
+                                      final oCtrl = TextEditingController(
+                                          text: s.originLocation);
+                                      showDialog(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title: const Text('Edit Supplier'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              TextField(
+                                                  controller: nCtrl,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                          labelText: 'Name')),
+                                              const SizedBox(height: 8),
+                                              TextField(
+                                                  controller: pCtrl,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                          labelText: 'Phone')),
+                                              const SizedBox(height: 8),
+                                              TextField(
+                                                  controller: oCtrl,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                          labelText: 'Origin')),
+                                            ],
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx),
+                                                child: const Text('Cancel')),
+                                            ElevatedButton(
+                                              onPressed: () async {
+                                                await masters.updateSupplier(
+                                                  id: s.id,
+                                                  name: nCtrl.text,
+                                                  phone: pCtrl.text,
+                                                  originLocation: oCtrl.text,
+                                                  isCommission: s.isCommission,
+                                                  commissionPercent: s
+                                                      .defaultCommissionPercent,
+                                                );
+                                                if (ctx.mounted) {
+                                                  Navigator.pop(ctx);
+                                                }
+                                              },
+                                              child: const Text('Save'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete Supplier',
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    onPressed: () async {
+                                      final hasTx = context
+                                          .read<MarketOperationsService>()
+                                          .consignments
+                                          .any((c) =>
+                                              c.supplierName.toLowerCase() ==
+                                              s.name.toLowerCase());
+                                      if (hasTx) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                                'Cannot delete: transactions exist under this supplier.'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      await masters.deleteSupplier(s.id);
+                                    },
+                                  ),
+                                ],
                               ),
                             ),
                           )),
@@ -374,6 +468,90 @@ class _MastersScreenState extends State<MastersScreen> {
                                       fontWeight: FontWeight.w600)),
                               subtitle: Text(
                                   c.phone.isEmpty ? 'No phone' : c.phone),
+                              trailing: Wrap(
+                                spacing: 4,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit Main Customer',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () {
+                                      final nCtrl = TextEditingController(
+                                          text: c.name);
+                                      final pCtrl = TextEditingController(
+                                          text: c.phone);
+                                      showDialog(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          title:
+                                              const Text('Edit Main Customer'),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              TextField(
+                                                  controller: nCtrl,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                          labelText: 'Name')),
+                                              const SizedBox(height: 8),
+                                              TextField(
+                                                  controller: pCtrl,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                          labelText: 'Phone')),
+                                            ],
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx),
+                                                child: const Text('Cancel')),
+                                            ElevatedButton(
+                                              onPressed: () async {
+                                                await masters
+                                                    .updateMainCustomer(
+                                                        c.id,
+                                                        nCtrl.text,
+                                                        pCtrl.text);
+                                                if (ctx.mounted) {
+                                                  Navigator.pop(ctx);
+                                                }
+                                              },
+                                              child: const Text('Save'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete Main Customer',
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    onPressed: () async {
+                                      final hasSub = masters.subCustomers.any(
+                                          (s) => s.mainCustomerId == c.id);
+                                      final hasInv = context
+                                          .read<LocalWholesaleRepository>()
+                                          .invoices
+                                          .any((inv) => inv.customerName
+                                              .toLowerCase()
+                                              .contains(c.name.toLowerCase()));
+                                      if (hasSub || hasInv) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                                'Cannot delete: sub-customers or invoices exist.'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      await masters.deleteMainCustomer(c.id);
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
                           )),
                     ],
@@ -447,6 +625,84 @@ class _MastersScreenState extends State<MastersScreen> {
                                     fontWeight: FontWeight.w600)),
                             subtitle:
                                 Text('Under: ${parent?.name ?? 'Main'}'),
+                            trailing: Wrap(
+                              spacing: 4,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Edit Sub-Customer',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () {
+                                    final nCtrl =
+                                        TextEditingController(text: s.name);
+                                    final pCtrl =
+                                        TextEditingController(text: s.phone);
+                                    showDialog(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        title: const Text('Edit Sub-Customer'),
+                                        content: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            TextField(
+                                                controller: nCtrl,
+                                                decoration:
+                                                    const InputDecoration(
+                                                        labelText: 'Name')),
+                                            const SizedBox(height: 8),
+                                            TextField(
+                                                controller: pCtrl,
+                                                decoration:
+                                                    const InputDecoration(
+                                                        labelText: 'Phone')),
+                                          ],
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx),
+                                              child: const Text('Cancel')),
+                                          ElevatedButton(
+                                            onPressed: () async {
+                                              await masters.updateSubCustomer(
+                                                  s.id, nCtrl.text, pCtrl.text);
+                                              if (ctx.mounted) {
+                                                Navigator.pop(ctx);
+                                              }
+                                            },
+                                            child: const Text('Save'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete Sub-Customer',
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: Colors.red),
+                                  onPressed: () async {
+                                    final hasInv = context
+                                        .read<LocalWholesaleRepository>()
+                                        .invoices
+                                        .any((inv) => inv.customerName
+                                            .toLowerCase()
+                                            .contains(s.name.toLowerCase()));
+                                    if (hasInv) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              'Cannot delete: invoices exist under this sub-customer.'),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    await masters.deleteSubCustomer(s.id);
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       }),
