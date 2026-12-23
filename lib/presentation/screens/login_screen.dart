@@ -14,7 +14,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _businessCtrl = TextEditingController(text: 'Al-Ameen Fish Wholesale');
+  final _businessCtrl = TextEditingController(text: 'NKK Fish Comission Agents');
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
@@ -57,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _demoSignIn() async {
     setState(() => _loading = true);
     await context.read<AuthService>().signIn(
-          businessName: 'Al-Ameen Fish Wholesale',
+          businessName: 'NKK Fish Comission Agents',
           email: 'owner@meenflow.app',
           password: 'demo1234',
         );
