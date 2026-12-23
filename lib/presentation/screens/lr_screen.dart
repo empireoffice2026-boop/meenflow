@@ -216,11 +216,31 @@ class _LRScreenState extends State<LRScreen> {
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: TextField(
-                                  controller: _originCtrl,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Origin'),
-                                ),
+                                child: masters.origins.isNotEmpty
+                                    ? DropdownButtonFormField<String>(
+                                        isExpanded: true,
+                                        value: masters.origins
+                                                .contains(_originCtrl.text)
+                                            ? _originCtrl.text
+                                            : masters.origins.first,
+                                        decoration: const InputDecoration(
+                                            labelText: 'Origin'),
+                                        items: masters.origins
+                                            .map((o) => DropdownMenuItem(
+                                                value: o, child: Text(o)))
+                                            .toList(),
+                                        onChanged: (v) {
+                                          if (v != null) {
+                                            setState(
+                                                () => _originCtrl.text = v);
+                                          }
+                                        },
+                                      )
+                                    : TextField(
+                                        controller: _originCtrl,
+                                        decoration: const InputDecoration(
+                                            labelText: 'Origin'),
+                                      ),
                               ),
                             ],
                           ),
@@ -338,20 +358,48 @@ class _LRScreenState extends State<LRScreen> {
                                   '${c.lrNumber.isNotEmpty ? 'LR ${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
                               subtitle: Text(
                                   '${c.supplierName} (${c.originLocation}) • ${c.items.length} batches'),
-                              children: c.items
-                                  .map((item) => ListTile(
-                                        dense: true,
-                                        title: Text(item.species),
-                                        subtitle: Text(
-                                            '${item.totalBoxes} boxes • ${item.weightKg.toStringAsFixed(1)} kg'),
-                                        trailing: Text(
-                                          '${item.remainingBoxes} unallocated',
-                                          style: const TextStyle(
-                                              color: AppTheme.deepTeal,
-                                              fontWeight: FontWeight.w600),
-                                        ),
-                                      ))
-                                  .toList(),
+                              children: c.items.map((item) {
+                                final itemAllocs = market.allocations
+                                    .where((a) => a.fishItemId == item.id)
+                                    .toList();
+                                return ExpansionTile(
+                                  title: Text(item.species,
+                                      style: const TextStyle(fontSize: 14)),
+                                  subtitle: Text(
+                                      '${item.totalBoxes} boxes • ${item.weightKg.toStringAsFixed(1)} kg • ${item.remainingBoxes} unallocated',
+                                      style: const TextStyle(fontSize: 12)),
+                                  children: itemAllocs.isEmpty
+                                      ? const [
+                                          ListTile(
+                                            dense: true,
+                                            title: Text(
+                                              'No allocations or sales yet.',
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppTheme.textMuted),
+                                            ),
+                                          ),
+                                        ]
+                                      : itemAllocs
+                                          .map((a) => ListTile(
+                                                dense: true,
+                                                leading: const Icon(
+                                                    Icons.swap_horiz,
+                                                    size: 18,
+                                                    color:
+                                                        AppTheme.coralOrange),
+                                                title: Text(
+                                                    '${a.salespersonName}: ${a.allocatedBoxes} boxes allocated',
+                                                    style: const TextStyle(
+                                                        fontSize: 13)),
+                                                subtitle: Text(
+                                                    'Sold: ${a.soldBoxes} • Available: ${a.availableBoxes} • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg',
+                                                    style: const TextStyle(
+                                                        fontSize: 12)),
+                                              ))
+                                          .toList(),
+                                );
+                              }).toList(),
                             ),
                           )),
                     ],
