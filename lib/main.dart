@@ -165,47 +165,24 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64,
+        backgroundColor: Colors.white,
+        foregroundColor: AppTheme.deepTeal,
+        elevation: 1,
+        surfaceTintColor: Colors.white,
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(7),
-                child: SizedBox(
-                  height: 30,
-                  width: 30,
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                    child: Image.asset(
-                      'assets/images/meenflow_logo.jpg',
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Text(
-              'MeenFlow',
-              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.4),
+            Image.asset(
+              'assets/images/meenflow_logo.jpg',
+              height: 46,
+              fit: BoxFit.contain,
             ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Sign Out',
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout, color: AppTheme.deepTeal),
             onPressed: () => context.read<AuthService>().signOut(),
           ),
         ],

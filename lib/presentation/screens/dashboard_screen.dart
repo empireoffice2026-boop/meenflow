@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/auth/auth_service.dart';
 import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
@@ -12,12 +13,15 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<AuthService>().session;
     final repo = context.watch<LocalWholesaleRepository>();
     final market = context.watch<MarketOperationsService>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
 
     final totalBoxes = market.consignments.fold<int>(
-        0, (sum, c) => sum + c.items.fold<int>(0, (s, i) => s + i.remainingBoxes));
+        0,
+        (sum, c) =>
+            sum + c.items.fold<int>(0, (s, i) => s + i.remainingBoxes));
     final totalSales =
         repo.invoices.fold<double>(0, (sum, inv) => sum + inv.totalAmount);
     final totalCollected =
@@ -25,21 +29,17 @@ class DashboardScreen extends StatelessWidget {
     final totalCreditDue =
         repo.invoices.fold<double>(0, (sum, inv) => sum + inv.balanceDue);
 
-    // Estimate commission payable on commission-based consignments
-    final avgCommissionPct = market.consignments
-            .where((c) => c.settlementType == SettlementType.commission)
-            .fold<double>(0, (s, c) => s + c.commissionPercent) /
-        (market.consignments
-                .where((c) => c.settlementType == SettlementType.commission)
-                .isEmpty
-            ? 1
-            : market.consignments
-                .where((c) => c.settlementType == SettlementType.commission)
-                .length);
+    final commissionConsignments = market.consignments
+        .where((c) => c.settlementType == SettlementType.commission)
+        .toList();
+    final avgCommissionPct = commissionConsignments.isEmpty
+        ? 0.0
+        : commissionConsignments.fold<double>(
+                0, (s, c) => s + c.commissionPercent) /
+            commissionConsignments.length;
     final estimatedCommission = totalSales * (avgCommissionPct / 100);
-    final estimatedProfit = totalSales * 0.12; // Margin + commission summary
+    final estimatedProfit = totalSales * 0.12;
 
-    // Group sales by item (species)
     final Map<String, double> salesByItem = {};
     final Map<String, double> salesByCustomer = {};
     for (final inv in repo.invoices) {
@@ -49,151 +49,280 @@ class DashboardScreen extends StatelessWidget {
           (salesByCustomer[inv.customerName] ?? 0) + inv.totalAmount;
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Market Accounts & Overview',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textDark,
-            ),
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final crossAxisCount = constraints.maxWidth > 900
-                  ? 4
-                  : (constraints.maxWidth > 550 ? 2 : 1);
-              return GridView.count(
-                crossAxisCount: crossAxisCount,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: crossAxisCount == 1 ? 3.0 : 1.9,
-                children: [
-                  _KpiCard(
-                    title: 'Unallocated Boxes',
-                    value: '$totalBoxes boxes',
-                    subtitle: '${market.consignments.length} vehicles accepted',
-                    icon: Icons.inventory_2_outlined,
-                    color: AppTheme.deepTeal,
-                  ),
-                  _KpiCard(
-                    title: 'Total Sales & Collections',
-                    value: currency.format(totalSales),
-                    subtitle: 'Collected: ${currency.format(totalCollected)}',
-                    icon: Icons.receipt_long_outlined,
-                    color: Colors.green.shade700,
-                  ),
-                  _KpiCard(
-                    title: 'Receivables (Pending)',
-                    value: currency.format(totalCreditDue),
-                    subtitle: 'Main & Sub-Customer dues',
-                    icon: Icons.account_balance_wallet_outlined,
-                    color: AppTheme.coralOrange,
-                  ),
-                  _KpiCard(
-                    title: 'Profit & Commission',
-                    value: currency.format(estimatedProfit),
-                    subtitle:
-                        'Comm: ${currency.format(estimatedCommission)}',
-                    icon: Icons.trending_up,
-                    color: Colors.indigo.shade600,
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Gradient Header Banner
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppTheme.deepTeal, Color(0xFF197278)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.deepTeal.withOpacity(0.25),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
                   ),
                 ],
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-          if (salesByItem.isNotEmpty) ...[
-            const Text(
-              'Sales by Fish Item',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    session?.businessName ?? 'MeenFlow Market',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Signed in as ${session?.email ?? 'Owner'} (${session?.role ?? 'Admin'})',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.85),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            ...salesByItem.entries.map((e) => Card(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    title: Text(e.key,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    trailing: Text(currency.format(e.value),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.deepTeal)),
-                  ),
-                )),
-            const SizedBox(height: 16),
-          ],
-          if (salesByCustomer.isNotEmpty) ...[
-            const Text(
-              'Sales by Main / Sub-Customer',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            const SizedBox(height: 20),
+
+            // KPI Grid
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final crossAxisCount = constraints.maxWidth > 950
+                    ? 4
+                    : (constraints.maxWidth > 550 ? 2 : 1);
+                return GridView.count(
+                  crossAxisCount: crossAxisCount,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: crossAxisCount == 1 ? 3.1 : 1.85,
+                  children: [
+                    _KpiCard(
+                      title: 'Unallocated Boxes',
+                      value: '$totalBoxes',
+                      subtitle:
+                          '${market.consignments.length} vehicles accepted',
+                      icon: Icons.inventory_2_rounded,
+                      color: AppTheme.deepTeal,
+                    ),
+                    _KpiCard(
+                      title: 'Total Sales',
+                      value: currency.format(totalSales),
+                      subtitle: 'Collected: ${currency.format(totalCollected)}',
+                      icon: Icons.payments_rounded,
+                      color: Colors.green.shade700,
+                    ),
+                    _KpiCard(
+                      title: 'Pending Receivables',
+                      value: currency.format(totalCreditDue),
+                      subtitle: 'Main & Sub-Customer dues',
+                      icon: Icons.account_balance_wallet_rounded,
+                      color: AppTheme.coralOrange,
+                    ),
+                    _KpiCard(
+                      title: 'Profit & Commission',
+                      value: currency.format(estimatedProfit),
+                      subtitle:
+                          'Commission: ${currency.format(estimatedCommission)}',
+                      icon: Icons.trending_up_rounded,
+                      color: Colors.indigo.shade600,
+                    ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: 8),
-            ...salesByCustomer.entries.map((e) => Card(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    title: Text(e.key,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    trailing: Text(currency.format(e.value),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.deepTeal)),
-                  ),
-                )),
-            const SizedBox(height: 16),
-          ],
-          const Text(
-            'Salesperson Allocated Stock',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...market.allocations.map((a) => Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: AppTheme.deepTeal.withOpacity(0.1),
-                    child: const Icon(Icons.person, color: AppTheme.deepTeal),
-                  ),
-                  title: Text(
-                    '${a.salespersonName} • ${a.species}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${a.vehicleNumber} (${a.originLocation}) • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg',
-                  ),
-                  trailing: Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+            const SizedBox(height: 24),
+
+            if (salesByItem.isNotEmpty || salesByCustomer.isNotEmpty) ...[
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth > 750;
+                  final itemCard = _SummaryListCard(
+                    title: 'Sales by Fish Item',
+                    entries: salesByItem,
+                    currency: currency,
+                    color: AppTheme.deepTeal,
+                  );
+                  final custCard = _SummaryListCard(
+                    title: 'Sales by Main / Sub-Customer',
+                    entries: salesByCustomer,
+                    currency: currency,
+                    color: AppTheme.coralOrange,
+                  );
+                  if (isWide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: itemCard),
+                        const SizedBox(width: 14),
+                        Expanded(child: custCard),
+                      ],
+                    );
+                  }
+                  return Column(
                     children: [
-                      Text(
-                        '${a.availableBoxes} / ${a.allocatedBoxes} boxes',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                      itemCard,
+                      const SizedBox(height: 14),
+                      custCard,
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            const Text(
+              'Salesperson Allocated Stock',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.textDark,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ...market.allocations.map((a) {
+              final progress = a.allocatedBoxes > 0
+                  ? a.availableBoxes / a.allocatedBoxes
+                  : 0.0;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor:
+                                AppTheme.deepTeal.withOpacity(0.1),
+                            child: const Icon(Icons.person,
+                                color: AppTheme.deepTeal),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${a.salespersonName} • ${a.species}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15),
+                                ),
+                                Text(
+                                  '${a.vehicleNumber} (${a.originLocation}) • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: AppTheme.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${a.availableBoxes} / ${a.allocatedBoxes} boxes',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: AppTheme.deepTeal,
+                            ),
+                          ),
+                          if (a.availableBoxes > 0) ...[
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              onPressed: () =>
+                                  market.returnUnsoldBoxes(a.id),
+                              child: const Text('Return Unsold'),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          backgroundColor: Colors.grey.shade200,
                           color: AppTheme.deepTeal,
                         ),
                       ),
-                      if (a.availableBoxes > 0)
-                        TextButton(
-                          onPressed: () =>
-                              market.returnUnsoldBoxes(a.id),
-                          child: const Text('Return Unsold'),
-                        ),
                     ],
                   ),
                 ),
-              )),
-        ],
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryListCard extends StatelessWidget {
+  final String title;
+  final Map<String, double> entries;
+  final NumberFormat currency;
+  final Color color;
+
+  const _SummaryListCard({
+    required this.title,
+    required this.entries,
+    required this.currency,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Divider(),
+            if (entries.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('No sales recorded yet.',
+                    style: TextStyle(color: AppTheme.textMuted)),
+              )
+            else
+              ...entries.entries.map((e) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(e.key,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w500)),
+                        ),
+                        Text(currency.format(e.value),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, color: color)),
+                      ],
+                    ),
+                  )),
+          ],
+        ),
       ),
     );
   }
@@ -218,7 +347,7 @@ class _KpiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -234,13 +363,20 @@ class _KpiCard extends StatelessWidget {
                     fontSize: 13,
                   ),
                 ),
-                Icon(icon, color: color, size: 20),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: color, size: 20),
+                ),
               ],
             ),
             Text(
               value,
               style: TextStyle(
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: color,
               ),
