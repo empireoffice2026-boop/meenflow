@@ -95092,7 +95092,7 @@ return A.dI(A.nr(s,q,r,A.aM(p,s,s,s,s,A.fw(s,s,o?B.bZ:B.hi,s,s,s,s,s,s,s,s,s,s,s
 $S:631}
 A.B6.prototype={
 ac(){var s=$.af()
-return new A.G8(new A.b8(null,t.am),new A.bW(new A.ce("Al-Ameen Fish Wholesale",B.cF,B.aS),s),new A.bW(B.a6,s),new A.bW(B.a6,s))}}
+return new A.G8(new A.b8(null,t.am),new A.bW(new A.ce("NKK Fish Comission Agents",B.cF,B.aS),s),new A.bW(B.a6,s),new A.bW(B.a6,s))}}
 A.G8.prototype={
 l(){var s=this,r=s.e,q=r.fx$=$.af()
 r.fr$=0
@@ -95152,7 +95152,7 @@ for(;;)switch(s){case 0:q.a3(new A.arm(q))
 p=q.c
 p.toString
 s=2
-return A.C(A.cO(p,!1,t.b0).a2Y("Al-Ameen Fish Wholesale","owner@meenflow.app","demo1234"),$async$xZ)
+return A.C(A.cO(p,!1,t.b0).a2Y("NKK Fish Comission Agents","owner@meenflow.app","demo1234"),$async$xZ)
 case 2:if(q.c!=null)q.a3(new A.arn(q))
 return A.I(null,r)}})
 return A.J($async$xZ,r)},
