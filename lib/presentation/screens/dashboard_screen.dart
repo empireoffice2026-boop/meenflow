@@ -9,7 +9,8 @@ import '../../data/local/local_wholesale_repository.dart';
 import '../../domain/entities/vehicle_consignment.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  final ValueChanged<int>? onSelectTab;
+  const DashboardScreen({super.key, this.onSelectTab});
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +120,7 @@ class DashboardScreen extends StatelessWidget {
                           '${market.consignments.length} vehicles accepted',
                       icon: Icons.inventory_2_rounded,
                       color: AppTheme.deepTeal,
+                      onTap: onSelectTab != null ? () => onSelectTab!(1) : null,
                     ),
                     _KpiCard(
                       title: 'Total Sales',
@@ -126,6 +128,7 @@ class DashboardScreen extends StatelessWidget {
                       subtitle: 'Collected: ${currency.format(totalCollected)}',
                       icon: Icons.payments_rounded,
                       color: Colors.green.shade700,
+                      onTap: onSelectTab != null ? () => onSelectTab!(2) : null,
                     ),
                     _KpiCard(
                       title: 'Pending Receivables',
@@ -133,6 +136,7 @@ class DashboardScreen extends StatelessWidget {
                       subtitle: 'Main & Sub-Customer dues',
                       icon: Icons.account_balance_wallet_rounded,
                       color: AppTheme.coralOrange,
+                      onTap: onSelectTab != null ? () => onSelectTab!(4) : null,
                     ),
                     _KpiCard(
                       title: 'Profit & Commission',
@@ -141,6 +145,7 @@ class DashboardScreen extends StatelessWidget {
                           'Commission: ${currency.format(estimatedCommission)}',
                       icon: Icons.trending_up_rounded,
                       color: Colors.indigo.shade600,
+                      onTap: onSelectTab != null ? () => onSelectTab!(4) : null,
                     ),
                   ],
                 );
@@ -334,6 +339,7 @@ class _KpiCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color color;
+  final VoidCallback? onTap;
 
   const _KpiCard({
     required this.title,
@@ -341,13 +347,17 @@ class _KpiCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.color,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -388,6 +398,7 @@ class _KpiCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ],
+        ),
         ),
       ),
     );

@@ -94,7 +94,9 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
 
     final tabs = <({Widget screen, NavigationDestination dest})>[
       (
-        screen: const DashboardScreen(),
+        screen: DashboardScreen(
+          onSelectTab: (index) => setState(() => _selectedIndex = index),
+        ),
         dest: const NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
           selectedIcon: Icon(Icons.dashboard),
