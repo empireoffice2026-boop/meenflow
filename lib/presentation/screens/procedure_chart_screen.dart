@@ -27,8 +27,78 @@ class ProcedureChartScreen extends StatelessWidget {
               'Click any stage in the diagram to open that operation.',
               style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
             ),
-            const SizedBox(height: 24),
-            SingleChildScrollView(
+            const SizedBox(height: 20),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 850) {
+                  return GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 1.05,
+                    children: [
+                      _FlowNode(
+                        title: '1. Roles & Users',
+                        subtitle: 'Permissions & Logins',
+                        icon: Icons.admin_panel_settings,
+                        color: Colors.indigo,
+                        onTap: () => onSelectTab(5),
+                      ),
+                      _FlowNode(
+                        title: '2. Vehicle Intake',
+                        subtitle: 'Goa / Ekm • Comm/Cash',
+                        icon: Icons.local_shipping,
+                        color: AppTheme.deepTeal,
+                        onTap: () => onSelectTab(1),
+                      ),
+                      _FlowNode(
+                        title: '3. Bottom Price',
+                        subtitle: 'Manager Min ₹/kg',
+                        icon: Icons.price_check,
+                        color: Colors.teal.shade700,
+                        onTap: () => onSelectTab(1),
+                      ),
+                      _FlowNode(
+                        title: '4. Box Allocation',
+                        subtitle: 'Boxes to Salespeople',
+                        icon: Icons.assignment_ind,
+                        color: Colors.blue.shade700,
+                        onTap: () => onSelectTab(1),
+                      ),
+                      _FlowNode(
+                        title: '5. Billing & Credit',
+                        subtitle: 'Main → Sub-Customer',
+                        icon: Icons.point_of_sale,
+                        color: AppTheme.coralOrange,
+                        onTap: () => onSelectTab(2),
+                      ),
+                      _FlowNode(
+                        title: '6. Masters',
+                        subtitle: 'Items & Customers',
+                        icon: Icons.category,
+                        color: Colors.deepPurple,
+                        onTap: () => onSelectTab(3),
+                      ),
+                      _FlowNode(
+                        title: '7. Khata Ledger',
+                        subtitle: 'Collections & Dues',
+                        icon: Icons.account_balance_wallet,
+                        color: Colors.brown.shade600,
+                        onTap: () => onSelectTab(4),
+                      ),
+                      _FlowNode(
+                        title: '8. Accounts & Profit',
+                        subtitle: 'Commission & Reports',
+                        icon: Icons.analytics,
+                        color: Colors.green.shade700,
+                        onTap: () => onSelectTab(0),
+                      ),
+                    ],
+                  );
+                }
+                return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Container(
                 padding: const EdgeInsets.all(24),
@@ -136,6 +206,8 @@ class ProcedureChartScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            );
+              },
             ),
           ],
         ),
