@@ -297,6 +297,22 @@ class MastersService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateOrigin(String oldName, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    final idx = _origins.indexOf(oldName);
+    if (idx == -1) return;
+    _origins[idx] = trimmed;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> deleteOrigin(String name) async {
+    _origins.remove(name);
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> addSupplier({
     required String name,
     required String phone,
