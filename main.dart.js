@@ -98137,15 +98137,15 @@ q.toString
 A.tX(new A.asR(this,b,new A.b5(new A.bN(s,B.aR,B.af),r),a),q,t.z)},
 H(a){var s,r,q,p=this,o=null,n=A.bQ(a,!0,t.QC),m=t.p,l=A.b([A.bY(A.b([B.a29,new A.wf(B.NR,A.c8([p.ch],t.y),new A.at6(p),o,t.Y0)],m),B.r,B.cG,B.o,0),B.au],m)
 if(p.ch)B.c.M(l,A.b([new A.dd(new A.at7(p,n),o)],m))
-else{s=A.b([A.f3(p.e,B.LU,o,!1,o),B.as],m)
+else{s=A.b([A.f3(p.e,B.LT,o,!1,o),B.as],m)
 r=t.kO
 q=t.DT
 if(A.aO(A.bQ(a,!0,r).d,q).length!==0){r=A.aO(A.bQ(a,!0,r).d,q)
 q=A.R(r).h("M<1,bP<k>>")
 r=A.Q(new A.M(r,new A.at8(),q),q.h("a1.E"))
-B.c.M(s,A.b([A.iw(B.Lq,!0,r,new A.atd(p,a),o,t.N),B.as],m))}s.push(A.bY(A.b([A.bW(A.f3(p.f,B.ql,o,!1,new A.ate()),1),B.c1,A.bW(A.f3(p.r,B.ip,o,!1,new A.atf()),1)],m),B.r,B.m,B.o,0))
+B.c.M(s,A.b([A.iw(B.Lr,!0,r,new A.atd(p,a),o,t.N),B.as],m))}s.push(A.bY(A.b([A.bW(A.f3(p.f,B.ql,o,!1,new A.ate()),1),B.c1,A.bW(A.f3(p.r,B.ip,o,!1,new A.atf()),1)],m),B.r,B.m,B.o,0))
 s.push(B.as)
-s.push(A.f3(p.w,B.LB,o,!1,new A.atg()))
+s.push(A.f3(p.w,B.LC,o,!1,new A.atg()))
 s.push(B.as)
 r=A.b([A.bW(A.iw(B.LF,!1,B.O_,new A.ath(p),p.ax,t.GV),1)],m)
 if(p.ax===B.c0)B.c.M(r,A.b([B.c1,A.bW(A.f3(p.x,B.qk,B.bs,!1,o),1)],m))
@@ -98155,7 +98155,7 @@ s.push(A.f3(p.y,B.qj,o,!1,new A.ati()))
 s.push(B.as)
 s.push(A.bY(A.b([A.bW(A.f3(p.z,B.lE,B.bs,!1,new A.atj()),1),B.c1,A.bW(A.f3(p.Q,B.LI,B.bs,!1,new A.atk()),1)],m),B.r,B.m,B.o,0))
 s.push(B.as)
-s.push(A.bY(A.b([A.bW(A.f3(p.as,B.Ls,B.bs,!1,new A.at9()),1),B.c1,A.bW(A.f3(p.at,B.LG,B.bs,!1,new A.ata()),1)],m),B.r,B.m,B.o,0))
+s.push(A.bY(A.b([A.bW(A.f3(p.as,B.Lt,B.bs,!1,new A.at9()),1),B.c1,A.bW(A.f3(p.at,B.LG,B.bs,!1,new A.ata()),1)],m),B.r,B.m,B.o,0))
 s.push(B.au)
 s.push(A.h3(A.b([A.aFm(B.ek,B.a1Z,p.ga9J()),A.hO(B.qa,B.Cu,p.ga9u(),o)],m),B.bJ,8,10))
 r=p.ay
@@ -98183,7 +98183,7 @@ $1(a){var s,r,q=this,p=null,o=q.c,n=A.ar("Allocate "+o.b,p,p,p,p,p,p,p),m=q.d,l=
 h=A.Q(new A.M(i,new A.asK(),h),h.h("a1.E"))
 s=q.f
 r=t.p
-j=A.bg(A.b([l,B.au,A.iw(B.M_,!1,h,new A.asL(k),j,t.N),B.au,A.cf(p,B.S,!1,p,!0,B.n,p,A.ci(),s,p,p,p,p,p,2,B.Lz,B.t,!0,p,!0,p,!1,p,B.T,p,p,p,p,B.bs,p,p,p,1,p,p,!1,"\u2022",p,p,p,p,p,!1,p,p,!1,p,!0,p,B.V,p,p,p,p,p,p,p,p,p,p,p,p,!0,B.G,p,B.a0,p,p,p,p)],r),B.r,B.m,B.aW)
+j=A.bg(A.b([l,B.au,A.iw(B.M_,!1,h,new A.asL(k),j,t.N),B.au,A.cf(p,B.S,!1,p,!0,B.n,p,A.ci(),s,p,p,p,p,p,2,B.LA,B.t,!0,p,!0,p,!1,p,B.T,p,p,p,p,B.bs,p,p,p,1,p,p,!1,"\u2022",p,p,p,p,p,!1,p,p,!1,p,!0,p,B.V,p,p,p,p,p,p,p,p,p,p,p,p,!0,B.G,p,B.a0,p,p,p,p)],r),B.r,B.m,B.aW)
 return A.pA(A.b([A.jS(B.d8,p,p,new A.asM(a),p,p),A.jq(B.Cv,new A.asN(k,q.b,s,i,m,o,a),p)],r),j,n)},
 $S:43}
 A.asK.prototype={
@@ -98230,7 +98230,7 @@ A.asJ.prototype={
 $1(a){return a.a===this.a.a},
 $S:123}
 A.asR.prototype={
-$1(a){var s=this,r=null,q=s.b,p=A.ar("Set Bottom Price \u2022 "+q.b,r,r,r,r,r,r,r),o=s.c,n=A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),o,r,r,r,r,r,2,B.Lu,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,B.bs,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r)
+$1(a){var s=this,r=null,q=s.b,p=A.ar("Set Bottom Price \u2022 "+q.b,r,r,r,r,r,r,r),o=s.c,n=A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),o,r,r,r,r,r,2,B.Lv,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,B.bs,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r)
 return A.pA(A.b([A.jS(B.d8,r,r,new A.asP(a),r,r),A.jq(B.a2J,new A.asQ(s.a,o,s.d,q,a),r)],t.p),n,p)},
 $S:43}
 A.asP.prototype={
@@ -98269,7 +98269,7 @@ s=B.c.rN(n,new A.at2(p))
 o=p.CW
 r=A.R(n).h("M<1,bP<k>>")
 r=A.Q(new A.M(n,new A.at3(),r),r.h("a1.E"))
-return A.bg(A.b([A.iw(B.LX,!0,r,new A.at4(p),o,t.N),B.as,A.ar("Matched: "+s.c+" from "+s.d+" \u2022 "+s.w.length+" fish items ready below for Bottom Price & Allocation.",q,q,q,q,B.a0o,q,q)],t.p),B.Z,B.m,B.o)},
+return A.bg(A.b([A.iw(B.LW,!0,r,new A.at4(p),o,t.N),B.as,A.ar("Matched: "+s.c+" from "+s.d+" \u2022 "+s.w.length+" fish items ready below for Bottom Price & Allocation.",q,q,q,q,B.a0o,q,q)],t.p),B.Z,B.m,B.o)},
 $S:18}
 A.at0.prototype={
 $1(a){return a.b.length!==0},
@@ -98406,7 +98406,7 @@ m.c2(B.a2)
 p.c.a3(t.J).f.eA(B.Xc)
 case 1:return A.C(q,r)}})
 return A.D($async$zv,r)},
-H(a){var s=this,r=null,q=A.bQ(a,!0,t.MX),p=A.aFi("en_IN","\u20b9"),o=A.fe(r,B.XW,B.B,B.l,r,r,r,r,r,r,r,r,r),n=t.p,m=A.fv(A.cP(new A.aS(B.ar,A.bg(A.b([A.bY(A.b([A.bW(A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),s.d,r,r,r,r,r,2,B.Ly,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,r,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r),2),B.eG,A.bW(A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),s.e,r,r,r,r,r,2,B.LQ,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,B.bs,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r),1)],n),B.r,B.m,B.o,0),B.au,A.bY(A.b([A.bW(A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),s.f,r,r,r,r,r,2,B.Lk,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,r,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r),1),B.eG,A.jq(B.a30,s.gals(),r)],n),B.r,B.m,B.o,0)],n),B.r,B.m,B.o),r),r,r),r,B.t,B.ar,r,B.a3),l=t.Uw,k=A.b([A.ar("Ledger Entries ("+A.aO(q.w,l).length+")",r,r,r,r,B.bI,r,r),B.bz],n)
+H(a){var s=this,r=null,q=A.bQ(a,!0,t.MX),p=A.aFi("en_IN","\u20b9"),o=A.fe(r,B.XW,B.B,B.l,r,r,r,r,r,r,r,r,r),n=t.p,m=A.fv(A.cP(new A.aS(B.ar,A.bg(A.b([A.bY(A.b([A.bW(A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),s.d,r,r,r,r,r,2,B.Lz,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,r,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r),2),B.eG,A.bW(A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),s.e,r,r,r,r,r,2,B.LP,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,B.bs,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r),1)],n),B.r,B.m,B.o,0),B.au,A.bY(A.b([A.bW(A.cf(r,B.S,!1,r,!0,B.n,r,A.ci(),s.f,r,r,r,r,r,2,B.Lk,B.t,!0,r,!0,r,!1,r,B.T,r,r,r,r,r,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.V,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.G,r,B.a0,r,r,r,r),1),B.eG,A.jq(B.a30,s.gals(),r)],n),B.r,B.m,B.o,0)],n),B.r,B.m,B.o),r),r,r),r,B.t,B.ar,r,B.a3),l=t.Uw,k=A.b([A.ar("Ledger Entries ("+A.aO(q.w,l).length+")",r,r,r,r,B.bI,r,r),B.bz],n)
 l=A.aO(q.w,l)
 B.c.M(k,new A.M(l,new A.atY(p),A.R(l).h("M<1,e>")))
 return A.aEs(A.bg(A.b([o,A.bW(A.aFV(A.b([m,A.fv(A.bg(k,B.Z,B.m,B.o),r,B.t,B.ar,r,B.a3)],n)),1)],n),B.r,B.m,B.o),2)}}
@@ -98487,7 +98487,7 @@ return A.r(A.bQ(p,!1,t.b0).a4j("NKK Fish Comission Agents","owner@meenflow.app",
 case 2:if(q.c!=null)q.X(new A.auc(q))
 return A.C(null,r)}})
 return A.D($async$yy,r)},
-H(a){var s,r,q=this,p=null,o=A.LO(A.hI(14),A.aJX("assets/images/meenflow_logo.jpg",B.DV,84,84),B.bX),n=A.f3(q.e,B.LW,p,!1,new A.auh()),m=A.f3(q.f,B.LP,B.Cl,!1,new A.aui()),l=q.w
+H(a){var s,r,q=this,p=null,o=A.LO(A.hI(14),A.aJX("assets/images/meenflow_logo.jpg",B.DV,84,84),B.bX),n=A.f3(q.e,B.LV,p,!1,new A.auh()),m=A.f3(q.f,B.LO,B.Cl,!1,new A.aui()),l=q.w
 l=A.f3(q.r,A.aK3(p,p,p,p,p,p,p,p,!0,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,p,"Password",!0,!0,!1,p,B.Kj,p,p,p,p,p,p,A.fV(p,p,A.hV(l?B.K7:B.K6,p,p,p),p,p,new A.auj(q),p,p,p),p,p,p,p,p),p,l,new A.auk())
 s=q.x
 r=s?p:q.ganG()
@@ -98612,12 +98612,12 @@ if(k.y==null&&A.aO(h.e,t.Py).length!==0){s=t.Py
 k.y=B.c.ga0(A.aO(h.e,s)).a
 k.x.sex(B.c.ga0(A.aO(h.e,s)).b)}s=A.fe(j,B.XX,B.B,B.l,j,j,j,j,j,j,j,j,j)
 r=t.p
-q=A.b([A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.d,j,j,j,j,j,2,B.LT,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),B.as],r)
+q=A.b([A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.d,j,j,j,j,j,2,B.LS,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),B.as],r)
 p=t.DT
 if(A.aO(h.d,p).length!==0){p=A.aO(h.d,p)
 o=A.R(p).h("M<1,bP<k>>")
 p=A.Q(new A.M(p,new A.atL(),o),o.h("a1.E"))
-B.c.M(q,A.b([A.iw(B.LC,!0,p,new A.atM(k,h),j,t.N),B.as],r))}q.push(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.r,j,j,j,j,j,2,B.LO,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j))
+B.c.M(q,A.b([A.iw(B.Lo,!0,p,new A.atM(k,h),j,t.N),B.as],r))}q.push(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.r,j,j,j,j,j,2,B.LY,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j))
 q.push(B.as)
 p=A.bW(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.e,j,j,j,j,j,2,B.ql,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),1)
 o=t.N
@@ -98637,9 +98637,9 @@ if(A.aO(h.e,p).length!==0){n=k.y
 p=A.aO(h.e,p)
 m=A.R(p).h("M<1,bP<k>>")
 p=A.Q(new A.M(p,new A.atP(),m),m.h("a1.E"))
-q.push(A.iw(B.Lt,!0,p,new A.atQ(k,h),n,o))}else q.push(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.x,j,j,j,j,j,2,B.qj,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j))
+q.push(A.iw(B.Lu,!0,p,new A.atQ(k,h),n,o))}else q.push(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.x,j,j,j,j,j,2,B.qj,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,j,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j))
 q.push(B.as)
-q.push(A.bY(A.b([A.bW(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.z,j,j,j,j,j,2,B.lE,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,B.bs,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),1),B.c1,A.bW(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.Q,j,j,j,j,j,2,B.Lw,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,B.bs,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),1)],r),B.r,B.m,B.o,0))
+q.push(A.bY(A.b([A.bW(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.z,j,j,j,j,j,2,B.lE,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,B.bs,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),1),B.c1,A.bW(A.cf(j,B.S,!1,j,!0,B.n,j,A.ci(),k.Q,j,j,j,j,j,2,B.Lx,B.t,!0,j,!0,j,!1,j,B.T,j,j,j,j,B.bs,j,j,j,1,j,j,!1,i,j,j,j,j,j,!1,j,j,!1,j,!0,j,B.V,j,j,j,j,j,j,j,j,j,j,j,j,!0,B.G,j,B.a0,j,j,j,j),1)],r),B.r,B.m,B.o,0))
 q.push(B.au)
 q.push(A.h3(A.b([A.aFm(B.ek,B.a2F,k.ga9N()),A.hO(B.qb,B.a20,k.gamf(),j)],r),B.bJ,8,10))
 p=k.ay
@@ -98806,14 +98806,14 @@ p=A.aO(e.e,t.Py)
 B.c.M(q,new A.M(p,new A.auW(a,e),A.R(p).h("M<1,e>")))
 q=A.fv(A.bg(q,B.Z,B.m,B.o),g,B.t,B.ar,g,B.a3)
 p=A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.r,g,g,g,g,g,2,B.Lm,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,g,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g)
-o=A.bY(A.b([A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.w,g,g,g,g,g,2,B.io,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,B.n6,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1),B.c1,A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.x,g,g,g,g,g,2,B.Lo,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,g,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1)],r),B.r,B.m,B.o,0)
+o=A.bY(A.b([A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.w,g,g,g,g,g,2,B.io,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,B.n6,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1),B.c1,A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.x,g,g,g,g,g,2,B.Lp,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,g,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1)],r),B.r,B.m,B.o,0)
 n=A.b([A.bW(new A.RH(h.z,new A.auX(h),B.Cw,B.a8,g),1)],r)
 if(h.z)B.c.M(n,A.b([B.c1,A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.y,g,g,g,g,g,2,B.qk,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,B.bs,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1)],r))
 p=A.b([A.cP(new A.aS(B.ar,A.bg(A.b([B.a2X,B.au,p,B.as,o,B.as,A.bY(n,B.r,B.m,B.o,0),B.au,A.hO(B.ek,B.a2Z,new A.av_(h,e),g)],r),B.Z,B.m,B.o),g),g,g),B.cu],r)
 o=A.aO(e.d,t.DT)
 B.c.M(p,new A.M(o,new A.av0(a,e),A.R(o).h("M<1,e>")))
 p=A.fv(A.bg(p,B.Z,B.m,B.o),g,B.t,B.ar,g,B.a3)
-o=A.b([A.cP(new A.aS(B.ar,A.bY(A.b([A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.f,g,g,g,g,g,2,B.Lv,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,g,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1),B.c1,A.hO(B.ek,B.a2a,new A.av1(h,e),g)],r),B.r,B.m,B.o,0),g),g,g),B.cu],r)
+o=A.b([A.cP(new A.aS(B.ar,A.bY(A.b([A.bW(A.cf(g,B.S,!1,g,!0,B.n,g,A.ci(),h.f,g,g,g,g,g,2,B.Lw,B.t,!0,g,!0,g,!1,g,B.T,g,g,g,g,g,g,g,g,1,g,g,!1,f,g,g,g,g,g,!1,g,g,!1,g,!0,g,B.V,g,g,g,g,g,g,g,g,g,g,g,g,!0,B.G,g,B.a0,g,g,g,g),1),B.c1,A.hO(B.ek,B.a2a,new A.av1(h,e),g)],r),B.r,B.m,B.o,0),g),g,g),B.cu],r)
 n=t.N
 m=A.aO(e.c,n)
 B.c.M(o,new A.M(m,new A.av2(a,e),A.R(m).h("M<1,e>")))
@@ -99350,11 +99350,11 @@ r=B.c.cE(g,new A.az0(o))?o.as:B.c.ga0(g).a
 q=A.R(g).h("M<1,bP<k>>")
 q=A.Q(new A.M(g,new A.az1(),q),q.h("a1.E"))
 p=t.N
-h.push(A.iw(B.LA,!0,q,new A.az2(o),r,p))
+h.push(A.iw(B.LB,!0,q,new A.az2(o),r,p))
 h.push(B.au)
 h.push(A.bY(A.b([A.bW(A.f3(o.r,B.LE,B.bs,!1,new A.az3()),1),B.c1,A.bW(A.f3(o.w,B.lE,B.bs,!1,n),1)],i),B.r,B.m,B.o,0))
 h.push(B.au)
-h.push(A.bY(A.b([A.bW(A.f3(o.x,B.Ln,B.bs,!1,new A.ayU()),1),B.c1,A.bW(A.iw(B.LY,!1,B.OX,new A.ayV(o),o.at,p),1)],i),B.r,B.m,B.o,0))
+h.push(A.bY(A.b([A.bW(A.f3(o.x,B.Ln,B.bs,!1,new A.ayU()),1),B.c1,A.bW(A.iw(B.LX,!1,B.OX,new A.ayV(o),o.at,p),1)],i),B.r,B.m,B.o,0))
 if(o.at==="Credit")B.c.M(h,A.b([B.au,A.f3(o.y,B.LK,B.bs,!1,n)],i))
 h.push(B.eH)
 h.push(new A.dv(B.nL,n,n,A.hO(B.Kg,B.a26,o.game(),A.MO(n,n,B.bk,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n)),n))
@@ -99509,18 +99509,18 @@ H(a){var s,r,q,p,o,n,m=this,l=null,k=A.bQ(a,!0,t.Ik),j=A.bQ(a,!0,t.b0),i=m.d
 if(i.a.a.length===0&&j.b!=null)i.sex(j.b.c)
 if(m.y==null&&A.aO(k.b,t.hi).length!==0)m.y=B.c.ga0(A.aO(k.b,t.hi)).a
 s=t.p
-i=A.cP(new A.aS(B.ar,A.bg(A.b([B.a2u,B.as,A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),i,l,l,l,l,l,2,B.Lr,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),B.as,A.hO(B.qb,B.a2v,new A.aBt(m,a),l)],s),B.Z,B.m,B.o),l),l,l)
-r=A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.e,l,l,l,l,l,2,B.Lx,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l)
+i=A.cP(new A.aS(B.ar,A.bg(A.b([B.a2u,B.as,A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),i,l,l,l,l,l,2,B.Ls,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),B.as,A.hO(B.qb,B.a2v,new A.aBt(m,a),l)],s),B.Z,B.m,B.o),l),l,l)
+r=A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.e,l,l,l,l,l,2,B.Ly,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l)
 q=t.K4
 q=A.Q(new A.M(B.lK,new A.aBu(m),q),q.h("a1.E"))
 r=A.cP(new A.aS(B.ar,A.bg(A.b([B.a2l,B.as,r,B.as,A.h3(q,B.bJ,4,8),B.au,A.hO(B.KS,B.a2R,m.gac_(),l)],s),B.Z,B.m,B.o),l),l,l)
-q=A.bW(A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.r,l,l,l,l,l,2,B.Lp,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),1)
+q=A.bW(A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.r,l,l,l,l,l,2,B.Lq,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),1)
 p=m.y
 o=A.aO(k.b,t.hi)
 n=A.R(o).h("M<1,bP<k>>")
 o=A.Q(new A.M(o,new A.aBv(),n),n.h("a1.E"))
 n=t.Hc
-s=A.b([B.a2i,B.au,i,B.eH,r,B.eH,A.cP(new A.aS(B.ar,A.bg(A.b([B.a2A,B.as,A.bY(A.b([q,B.eG,A.bW(A.iw(B.LS,!0,o,new A.aBw(m),p,t.N),1)],s),B.r,B.m,B.o,0),B.as,A.bY(A.b([A.bW(A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.w,l,l,l,l,l,2,B.LV,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),1),B.eG,A.bW(A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.x,l,l,l,l,l,2,B.LR,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!0,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),1)],s),B.r,B.m,B.o,0),B.au,A.hO(B.qc,B.a2Q,m.gac4(),l)],s),B.Z,B.m,B.o),l),l,l),B.eH,A.ar("Active Users ("+A.aO(k.c,n).length+")",l,l,l,l,B.bI,l,l),B.bz],s)
+s=A.b([B.a2i,B.au,i,B.eH,r,B.eH,A.cP(new A.aS(B.ar,A.bg(A.b([B.a2A,B.as,A.bY(A.b([q,B.eG,A.bW(A.iw(B.LR,!0,o,new A.aBw(m),p,t.N),1)],s),B.r,B.m,B.o,0),B.as,A.bY(A.b([A.bW(A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.w,l,l,l,l,l,2,B.LU,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!1,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),1),B.eG,A.bW(A.cf(l,B.S,!1,l,!0,B.n,l,A.ci(),m.x,l,l,l,l,l,2,B.LQ,B.t,!0,l,!0,l,!1,l,B.T,l,l,l,l,l,l,l,l,1,l,l,!0,"\u2022",l,l,l,l,l,!1,l,l,!1,l,!0,l,B.V,l,l,l,l,l,l,l,l,l,l,l,l,!0,B.G,l,B.a0,l,l,l,l),1)],s),B.r,B.m,B.o,0),B.au,A.hO(B.qc,B.a2Q,m.gac4(),l)],s),B.Z,B.m,B.o),l),l,l),B.eH,A.ar("Active Users ("+A.aO(k.c,n).length+")",l,l,l,l,B.bI,l,l),B.bz],s)
 n=A.aO(k.c,n)
 B.c.M(s,new A.M(n,new A.aBx(k),A.R(n).h("M<1,e>")))
 return A.fv(A.bg(s,B.Z,B.m,B.o),l,B.t,B.ar,l,B.a3)}}
@@ -104129,27 +104129,27 @@ B.Lk=new A.bn(null,null,null,"Note (UPI / Cash)",null,null,null,null,null,null,n
 B.Ll=new A.bn(null,null,null,"Salesperson / Customer Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.Lm=new A.bn(null,null,null,"Supplier / Party Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.Ln=new A.bn(null,null,null,"4. Rate \u20b9/kg",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lo=new A.bn(null,null,null,"Supplier * (Required)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.qh=new A.bn(null,null,null,"Sub-Customer (Optional)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lo=new A.bn(null,null,null,"Origin (e.g. Goa)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lp=new A.bn(null,null,null,"Origin (e.g. Goa)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.io=new A.bn(null,null,null,"Phone",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lp=new A.bn(null,null,null,"Full Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lq=new A.bn(null,null,null,"Select Supplier (Auto-fills Origin & Comm)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lr=new A.bn(null,null,null,"Company / Market Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Ls=new A.bn(null,null,null,"Cost \u20b9/kg",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lt=new A.bn(null,null,null,"Fish Item (from Master)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lu=new A.bn(null,null,null,"Bottom Price (\u20b9/kg)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lv=new A.bn(null,null,null,"Origin Name (e.g. Goa)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lq=new A.bn(null,null,null,"Full Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lr=new A.bn(null,null,null,"Select Supplier (Auto-fills Origin & Comm)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Ls=new A.bn(null,null,null,"Company / Market Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lt=new A.bn(null,null,null,"Cost \u20b9/kg",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lu=new A.bn(null,null,null,"Fish Item (from Master)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lv=new A.bn(null,null,null,"Bottom Price (\u20b9/kg)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lw=new A.bn(null,null,null,"Origin Name (e.g. Goa)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.ip=new A.bn(null,null,null,"Origin",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lw=new A.bn(null,null,null,"Kg / Box",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lx=new A.bn(null,null,null,"Role Name (e.g. Harbor Supervisor)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lx=new A.bn(null,null,null,"Kg / Box",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Ly=new A.bn(null,null,null,"Role Name (e.g. Harbor Supervisor)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.lD=new A.bn(null,null,null,"Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.a6y=new A.bn(null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Ly=new A.bn(null,null,null,"Customer Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.Lz=new A.bn(null,null,null,"Boxes to Allocate",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LA=new A.bn(null,null,null,"2. Fish Item",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LB=new A.bn(null,null,null,"Supplier / Agent Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.Lz=new A.bn(null,null,null,"Customer Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LA=new A.bn(null,null,null,"Boxes to Allocate",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LB=new A.bn(null,null,null,"2. Fish Item",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LC=new A.bn(null,null,null,"Supplier / Agent Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.qi=new A.bn(null,null,null,"1. Main Customer",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LC=new A.bn(null,null,null,"Supplier",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.LD=new A.bn(null,null,null,"Fish Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.LE=new A.bn(null,null,null,"3. Weight (kg)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.LF=new A.bn(null,null,null,"Settlement",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
@@ -104162,24 +104162,24 @@ B.LK=new A.bn(null,null,null,"Advance Paid (\u20b9)",null,null,null,null,null,nu
 B.LL=new A.bn(null,null,null,"Phone Number",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.LM=new A.bn(null,null,null,"No. of Crates (Auto CR-)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.LN=new A.bn(null,null,null,"Under Main Customer",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LO=new A.bn(null,null,null,"Supplier Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.lE=new A.bn(null,null,null,"Boxes",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.K0=new A.aY(61464,"MaterialIcons",!1)
 B.Kk=new A.bj(B.K0,null,null,null,null)
-B.LP=new A.bn(null,null,null,"Email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,B.Kk,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LQ=new A.bn(null,null,null,"Paid (\u20b9)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LR=new A.bn(null,null,null,"Password",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LO=new A.bn(null,null,null,"Email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,B.Kk,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LP=new A.bn(null,null,null,"Paid (\u20b9)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LQ=new A.bn(null,null,null,"Password",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.qk=new A.bn(null,null,null,"Comm %",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LS=new A.bn(null,null,null,"Role",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LT=new A.bn(null,null,null,"LR Number",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LR=new A.bn(null,null,null,"Role",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LS=new A.bn(null,null,null,"LR Number",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.ql=new A.bn(null,null,null,"Vehicle No.",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LU=new A.bn(null,null,null,"LR Number (from WhatsApp)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LV=new A.bn(null,null,null,"Login Email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LT=new A.bn(null,null,null,"LR Number (from WhatsApp)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LU=new A.bn(null,null,null,"Login Email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.K5=new A.aY(62447,"MaterialIcons",!1)
 B.Kv=new A.bj(B.K5,null,null,null,null)
-B.LW=new A.bn(null,null,null,"Business / Harbor Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,B.Kv,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LX=new A.bn(null,null,null,"Select LR to Match Vehicle",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.LY=new A.bn(null,null,null,"Payment Mode",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LV=new A.bn(null,null,null,"Business / Harbor Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,B.Kv,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LW=new A.bn(null,null,null,"Select LR to Match Vehicle",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LX=new A.bn(null,null,null,"Payment Mode",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.LY=new A.bn(null,null,null,"Supplier Name * (Required)",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.LZ=new A.bn(null,null,null,"Sub-Customer Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.M_=new A.bn(null,null,null,"Salesperson",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.M0=new A.bn(null,null,null,"Origin Name",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
