@@ -171,7 +171,7 @@ class _LRScreenState extends State<LRScreen> {
                             DropdownButtonFormField<String>(
                               isExpanded: true,
                               decoration: const InputDecoration(
-                                  labelText: 'Supplier'),
+                                  labelText: 'Supplier * (Required)'),
                               items: masters.suppliers
                                   .map((s) => DropdownMenuItem(
                                         value: s.id,
@@ -202,7 +202,7 @@ class _LRScreenState extends State<LRScreen> {
                           TextField(
                             controller: _supplierCtrl,
                             decoration: const InputDecoration(
-                                labelText: 'Supplier Name'),
+                                labelText: 'Supplier Name * (Required)'),
                           ),
                           const SizedBox(height: 10),
                           Row(
