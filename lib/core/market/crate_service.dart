@@ -89,16 +89,27 @@ class CrateService extends ChangeNotifier {
         _cratesKey, jsonEncode(_crates.map((e) => e.toJson()).toList()));
   }
 
-  Future<void> addCrate(String crateNumber) async {
-    if (crateNumber.trim().isEmpty) return;
-    _crates.insert(
-      0,
-      NumberedCrate(
-        id: _uuid.v4(),
-        crateNumber: crateNumber.trim().toUpperCase(),
-        updatedAt: DateTime.now(),
-      ),
-    );
+  Future<void> addCratesBatch(int count) async {
+    if (count <= 0) return;
+    int maxNum = 100;
+    for (final c in _crates) {
+      final match = RegExp(r'CR-(\d+)').firstMatch(c.crateNumber);
+      if (match != null) {
+        final numVal = int.tryParse(match.group(1) ?? '') ?? 0;
+        if (numVal > maxNum) maxNum = numVal;
+      }
+    }
+    final now = DateTime.now();
+    for (int i = 1; i <= count; i++) {
+      _crates.insert(
+        0,
+        NumberedCrate(
+          id: _uuid.v4(),
+          crateNumber: 'CR-${maxNum + i}',
+          updatedAt: now,
+        ),
+      );
+    }
     await _persist();
     notifyListeners();
   }

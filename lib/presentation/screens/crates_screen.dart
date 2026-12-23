@@ -12,11 +12,12 @@ class CratesScreen extends StatefulWidget {
 }
 
 class _CratesScreenState extends State<CratesScreen> {
-  final _crateNoCtrl = TextEditingController();
+  final _crateCountCtrl = TextEditingController();
+  String _filter = 'All'; // 'All', 'Available', 'Dispatched'
 
   @override
   void dispose() {
-    _crateNoCtrl.dispose();
+    _crateCountCtrl.dispose();
     super.dispose();
   }
 
@@ -55,6 +56,11 @@ class _CratesScreenState extends State<CratesScreen> {
     final available =
         crateSvc.crates.where((c) => c.status == CrateStatus.available).length;
     final dispatched = crateSvc.crates.length - available;
+    final filteredCrates = crateSvc.crates.where((c) {
+      if (_filter == 'Available') return c.status == CrateStatus.available;
+      if (_filter == 'Dispatched') return c.status == CrateStatus.dispatched;
+      return true;
+    }).toList();
 
     return SizedBox.expand(
       child: SingleChildScrollView(
@@ -75,6 +81,27 @@ class _CratesScreenState extends State<CratesScreen> {
               'Available: $available • Dispatched: $dispatched',
               style: const TextStyle(color: AppTheme.textMuted),
             ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilterChip(
+                  label: Text('All (${crateSvc.crates.length})'),
+                  selected: _filter == 'All',
+                  onSelected: (_) => setState(() => _filter = 'All'),
+                ),
+                FilterChip(
+                  label: Text('Available ($available)'),
+                  selected: _filter == 'Available',
+                  onSelected: (_) => setState(() => _filter = 'Available'),
+                ),
+                FilterChip(
+                  label: Text('Dispatched ($dispatched)'),
+                  selected: _filter == 'Dispatched',
+                  onSelected: (_) => setState(() => _filter = 'Dispatched'),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             Card(
               child: Padding(
@@ -83,26 +110,30 @@ class _CratesScreenState extends State<CratesScreen> {
                   children: [
                     Expanded(
                       child: TextField(
-                        controller: _crateNoCtrl,
+                        controller: _crateCountCtrl,
+                        keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                            labelText: 'New Crate No. (e.g. CR-104)'),
+                            labelText: 'No. of Crates (Auto CR-)'),
                       ),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
                       onPressed: () async {
-                        await crateSvc.addCrate(_crateNoCtrl.text);
-                        _crateNoCtrl.clear();
+                        final count =
+                            int.tryParse(_crateCountCtrl.text.trim()) ?? 0;
+                        if (count <= 0) return;
+                        await crateSvc.addCratesBatch(count);
+                        _crateCountCtrl.clear();
                       },
                       icon: const Icon(Icons.add),
-                      label: const Text('Add Crate'),
+                      label: const Text('Generate'),
                     ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            ...crateSvc.crates.map((c) {
+            ...filteredCrates.map((c) {
               final isAvail = c.status == CrateStatus.available;
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
