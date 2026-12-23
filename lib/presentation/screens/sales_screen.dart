@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/market/market_operations_service.dart';
+import '../../core/market/masters_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
 import '../../domain/entities/sale_invoice.dart';
@@ -24,6 +25,8 @@ class _SalesScreenState extends State<SalesScreen> {
   final _rateCtrl = TextEditingController();
   final _paidCtrl = TextEditingController();
 
+  String? _selectedMainCustomerId;
+  String? _selectedSubCustomerId;
   String? _selectedAllocationId;
   String _paymentMode = 'Cash';
 
@@ -69,8 +72,24 @@ class _SalesScreenState extends State<SalesScreen> {
         ? (double.tryParse(_paidCtrl.text.trim()) ?? 0)
         : total;
 
-    final mainCust = _mainCustomerCtrl.text.trim();
-    final subCust = _subCustomerCtrl.text.trim();
+    final mainCust = _mainCustomerCtrl.text.trim().isNotEmpty
+        ? _mainCustomerCtrl.text.trim()
+        : (context
+                .read<MastersService>()
+                .mainCustomers
+                .where((m) => m.id == _selectedMainCustomerId)
+                .firstOrNull
+                ?.name ??
+            'Walk-in Customer');
+    final subCust = _subCustomerCtrl.text.trim().isNotEmpty
+        ? _subCustomerCtrl.text.trim()
+        : (context
+                .read<MastersService>()
+                .subCustomers
+                .where((s) => s.id == _selectedSubCustomerId)
+                .firstOrNull
+                ?.name ??
+            '');
     final customerLabel =
         subCust.isNotEmpty ? '$mainCust → $subCust' : mainCust;
 
@@ -116,6 +135,7 @@ class _SalesScreenState extends State<SalesScreen> {
   @override
   Widget build(BuildContext context) {
     final market = context.watch<MarketOperationsService>();
+    final masters = context.watch<MastersService>();
     final repo = context.watch<LocalWholesaleRepository>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final activeAllocs =
@@ -124,6 +144,12 @@ class _SalesScreenState extends State<SalesScreen> {
     if (_selectedAllocationId == null && activeAllocs.isNotEmpty) {
       _selectedAllocationId = activeAllocs.first.id;
     }
+    if (_selectedMainCustomerId == null && masters.mainCustomers.isNotEmpty) {
+      _selectedMainCustomerId = masters.mainCustomers.first.id;
+    }
+    final filteredSubs = masters.subCustomers
+        .where((s) => s.mainCustomerId == _selectedMainCustomerId)
+        .toList();
 
     return SizedBox.expand(
       child: SingleChildScrollView(
@@ -150,49 +176,72 @@ class _SalesScreenState extends State<SalesScreen> {
                       key: _formKey,
                       child: Column(
                         children: [
+                          // 1. Main Customer & Sub-Customer
+                          if (masters.mainCustomers.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              value: _selectedMainCustomerId,
+                              decoration: const InputDecoration(
+                                  labelText: '1. Main Customer'),
+                              items: masters.mainCustomers
+                                  .map((c) => DropdownMenuItem(
+                                      value: c.id, child: Text(c.name)))
+                                  .toList(),
+                              onChanged: (v) => setState(() {
+                                _selectedMainCustomerId = v;
+                                _selectedSubCustomerId = null;
+                              }),
+                            )
+                          else
+                            TextFormField(
+                              controller: _mainCustomerCtrl,
+                              decoration: const InputDecoration(
+                                  labelText: '1. Main Customer'),
+                            ),
+                          const SizedBox(height: 12),
+                          if (filteredSubs.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              value: filteredSubs.any(
+                                      (s) => s.id == _selectedSubCustomerId)
+                                  ? _selectedSubCustomerId
+                                  : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Sub-Customer (Optional)'),
+                              items: filteredSubs
+                                  .map((s) => DropdownMenuItem(
+                                      value: s.id, child: Text(s.name)))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _selectedSubCustomerId = v),
+                            )
+                          else
+                            TextFormField(
+                              controller: _subCustomerCtrl,
+                              decoration: const InputDecoration(
+                                  labelText: 'Sub-Customer (Optional)'),
+                            ),
+                          const SizedBox(height: 12),
+                          // 2. Item (Allocated Stock)
                           DropdownButtonFormField<String>(
                             value: activeAllocs
                                     .any((a) => a.id == _selectedAllocationId)
                                 ? _selectedAllocationId
                                 : activeAllocs.first.id,
-                            decoration: const InputDecoration(
-                                labelText: 'Allocated Stock (Salesperson)'),
+                            decoration:
+                                const InputDecoration(labelText: '2. Fish Item'),
                             items: activeAllocs
                                 .map((a) => DropdownMenuItem(
                                       value: a.id,
                                       child: Text(
-                                          '${a.species} • ${a.salespersonName} (${a.availableBoxes} boxes • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg)'),
+                                        '${a.species} (${a.availableBoxes} boxes • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg)',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ))
                                 .toList(),
                             onChanged: (v) =>
                                 setState(() => _selectedAllocationId = v),
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _mainCustomerCtrl,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Main Customer'),
-                                  validator: (v) =>
-                                      v == null || v.trim().isEmpty
-                                          ? 'Required'
-                                          : null,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _subCustomerCtrl,
-                                  decoration: const InputDecoration(
-                                      labelText:
-                                          'Sub-Customer (Optional)'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
+                          // 3. Weight & Boxes
                           Row(
                             children: [
                               Expanded(
@@ -200,7 +249,7 @@ class _SalesScreenState extends State<SalesScreen> {
                                   controller: _weightCtrl,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Weight (kg)'),
+                                      labelText: '3. Weight (kg)'),
                                   validator: (v) =>
                                       double.tryParse(v ?? '') == null
                                           ? 'Enter kg'
@@ -210,27 +259,28 @@ class _SalesScreenState extends State<SalesScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: TextFormField(
-                                  controller: _rateCtrl,
+                                  controller: _cratesCtrl,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Rate ₹/kg'),
-                                  validator: (v) =>
-                                      double.tryParse(v ?? '') == null
-                                          ? 'Enter rate'
-                                          : null,
+                                      labelText: 'Boxes'),
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 12),
+                          // 4. Rate & Payment Mode
                           Row(
                             children: [
                               Expanded(
                                 child: TextFormField(
-                                  controller: _cratesCtrl,
+                                  controller: _rateCtrl,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Boxes'),
+                                      labelText: '4. Rate ₹/kg'),
+                                  validator: (v) =>
+                                      double.tryParse(v ?? '') == null
+                                          ? 'Enter rate'
+                                          : null,
                                 ),
                               ),
                               const SizedBox(width: 10),
