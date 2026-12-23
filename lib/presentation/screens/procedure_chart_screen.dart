@@ -31,70 +31,140 @@ class ProcedureChartScreen extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth < 850) {
-                  return GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1.05,
+                  final mobileSteps = [
+                    (
+                      num: '1',
+                      title: 'Roles & Users',
+                      subtitle: 'Set permissions & create staff logins',
+                      icon: Icons.admin_panel_settings,
+                      color: Colors.indigo,
+                      tab: 5,
+                    ),
+                    (
+                      num: '2',
+                      title: 'Vehicle Intake',
+                      subtitle: 'Accept Goa/Ekm vehicles • Comm or Cash',
+                      icon: Icons.local_shipping,
+                      color: AppTheme.deepTeal,
+                      tab: 1,
+                    ),
+                    (
+                      num: '3',
+                      title: 'Manager Bottom Price',
+                      subtitle: 'Fix minimum ₹/kg floor price per fish',
+                      icon: Icons.price_check,
+                      color: Colors.teal.shade700,
+                      tab: 1,
+                    ),
+                    (
+                      num: '4',
+                      title: 'Box Allocation',
+                      subtitle: 'Assign boxes to individual salespeople',
+                      icon: Icons.assignment_ind,
+                      color: Colors.blue.shade700,
+                      tab: 1,
+                    ),
+                    (
+                      num: '5',
+                      title: 'Salesperson Billing',
+                      subtitle: 'Cash/Credit • Main → Sub-Customer',
+                      icon: Icons.point_of_sale,
+                      color: AppTheme.coralOrange,
+                      tab: 2,
+                    ),
+                    (
+                      num: '6',
+                      title: 'End-of-Day Return',
+                      subtitle: 'Return unsold boxes back to company',
+                      icon: Icons.keyboard_return,
+                      color: Colors.deepPurple,
+                      tab: 0,
+                    ),
+                    (
+                      num: '7',
+                      title: 'Khata Ledger',
+                      subtitle: 'Track collections & pending dues',
+                      icon: Icons.account_balance_wallet,
+                      color: Colors.brown.shade600,
+                      tab: 4,
+                    ),
+                    (
+                      num: '8',
+                      title: 'Accounts & Profit',
+                      subtitle: 'Profit, commission & item/customer reports',
+                      icon: Icons.analytics,
+                      color: Colors.green.shade700,
+                      tab: 0,
+                    ),
+                  ];
+
+                  return Column(
                     children: [
-                      _FlowNode(
-                        title: '1. Roles & Users',
-                        subtitle: 'Permissions & Logins',
-                        icon: Icons.admin_panel_settings,
-                        color: Colors.indigo,
-                        onTap: () => onSelectTab(5),
-                      ),
-                      _FlowNode(
-                        title: '2. Vehicle Intake',
-                        subtitle: 'Goa / Ekm • Comm/Cash',
-                        icon: Icons.local_shipping,
-                        color: AppTheme.deepTeal,
-                        onTap: () => onSelectTab(1),
-                      ),
-                      _FlowNode(
-                        title: '3. Bottom Price',
-                        subtitle: 'Manager Min ₹/kg',
-                        icon: Icons.price_check,
-                        color: Colors.teal.shade700,
-                        onTap: () => onSelectTab(1),
-                      ),
-                      _FlowNode(
-                        title: '4. Box Allocation',
-                        subtitle: 'Boxes to Salespeople',
-                        icon: Icons.assignment_ind,
-                        color: Colors.blue.shade700,
-                        onTap: () => onSelectTab(1),
-                      ),
-                      _FlowNode(
-                        title: '5. Billing & Credit',
-                        subtitle: 'Main → Sub-Customer',
-                        icon: Icons.point_of_sale,
-                        color: AppTheme.coralOrange,
-                        onTap: () => onSelectTab(2),
-                      ),
-                      _FlowNode(
-                        title: '6. Masters',
-                        subtitle: 'Items & Customers',
-                        icon: Icons.category,
-                        color: Colors.deepPurple,
-                        onTap: () => onSelectTab(3),
-                      ),
-                      _FlowNode(
-                        title: '7. Khata Ledger',
-                        subtitle: 'Collections & Dues',
-                        icon: Icons.account_balance_wallet,
-                        color: Colors.brown.shade600,
-                        onTap: () => onSelectTab(4),
-                      ),
-                      _FlowNode(
-                        title: '8. Accounts & Profit',
-                        subtitle: 'Commission & Reports',
-                        icon: Icons.analytics,
-                        color: Colors.green.shade700,
-                        onTap: () => onSelectTab(0),
-                      ),
+                      for (int i = 0; i < mobileSteps.length; i++) ...[
+                        InkWell(
+                          onTap: () => onSelectTab(mobileSteps[i].tab),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Column(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 18,
+                                    backgroundColor: mobileSteps[i].color,
+                                    child: Text(
+                                      mobileSteps[i].num,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Card(
+                                  margin: EdgeInsets.zero,
+                                  child: ListTile(
+                                    leading: Icon(mobileSteps[i].icon,
+                                        color: mobileSteps[i].color),
+                                    title: Text(
+                                      mobileSteps[i].title,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: mobileSteps[i].color,
+                                      ),
+                                    ),
+                                    subtitle: Text(mobileSteps[i].subtitle,
+                                        style: const TextStyle(fontSize: 12)),
+                                    trailing: const Icon(
+                                        Icons.arrow_forward_ios,
+                                        size: 14),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (i < mobileSteps.length - 1)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 17),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Column(
+                                children: [
+                                  Container(
+                                      width: 2,
+                                      height: 12,
+                                      color: Colors.grey.shade400),
+                                  Icon(Icons.arrow_drop_down,
+                                      size: 18, color: Colors.grey.shade600),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
                   );
                 }
