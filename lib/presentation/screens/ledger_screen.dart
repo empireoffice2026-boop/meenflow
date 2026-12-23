@@ -55,110 +55,129 @@ class _LedgerScreenState extends State<LedgerScreen> {
     final repo = context.watch<LocalWholesaleRepository>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
 
-    return SizedBox.expand(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+    return DefaultTabController(
+      length: 2,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Customer & Supplier Ledger (Khata)',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textDark,
+          Container(
+            color: Colors.white,
+            child: const TabBar(
+              labelColor: AppTheme.deepTeal,
+              unselectedLabelColor: AppTheme.textMuted,
+              indicatorColor: AppTheme.deepTeal,
+              tabs: [
+                Tab(icon: Icon(Icons.payments_outlined), text: 'New Payment'),
+                Tab(icon: Icon(Icons.list_alt), text: 'Ledger Reports'),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: TextField(
-                          controller: _partyCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'Customer Name'),
-                        ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: TextField(
+                                  controller: _partyCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Customer Name'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextField(
+                                  controller: _amountCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Paid (₹)'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _noteCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Note (UPI / Cash)'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              ElevatedButton(
+                                onPressed: _recordPayment,
+                                child: const Text('Record Payment'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _amountCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration:
-                              const InputDecoration(labelText: 'Paid (₹)'),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _noteCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'Note (UPI / Cash)'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      ElevatedButton(
-                        onPressed: _recordPayment,
-                        child: const Text('Record Payment'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Ledger Entries (${repo.ledgerEntries.length})',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          ...repo.ledgerEntries.map((entry) => Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(entry.partyName),
-                  subtitle: Text(entry.note),
-                  trailing: Wrap(
-                    spacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                ),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        entry.debitAmount > 0
-                            ? '+ ${currency.format(entry.debitAmount)} Due'
-                            : '- ${currency.format(entry.creditAmount)} Paid',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: entry.debitAmount > 0
-                              ? AppTheme.coralOrange
-                              : Colors.green.shade700,
-                        ),
+                        'Ledger Entries (${repo.ledgerEntries.length})',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
                       ),
-                      if (entry.debitAmount > 0)
-                        IconButton(
-                          tooltip: 'Send WhatsApp Reminder',
-                          icon: Icon(Icons.chat, color: Colors.green.shade700),
-                          onPressed: () => WhatsAppService.sendPaymentReminder(
-                            customerName: entry.partyName,
-                            amountDue: entry.debitAmount,
-                          ),
-                        ),
+                      const SizedBox(height: 8),
+                      ...repo.ledgerEntries.map((entry) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(entry.partyName),
+                              subtitle: Text(entry.note),
+                              trailing: Wrap(
+                                spacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    entry.debitAmount > 0
+                                        ? '+ ${currency.format(entry.debitAmount)} Due'
+                                        : '- ${currency.format(entry.creditAmount)} Paid',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: entry.debitAmount > 0
+                                          ? AppTheme.coralOrange
+                                          : Colors.green.shade700,
+                                    ),
+                                  ),
+                                  if (entry.debitAmount > 0)
+                                    IconButton(
+                                      tooltip: 'Send WhatsApp Reminder',
+                                      icon: Icon(Icons.chat,
+                                          color: Colors.green.shade700),
+                                      onPressed: () =>
+                                          WhatsAppService.sendPaymentReminder(
+                                        customerName: entry.partyName,
+                                        amountDue: entry.debitAmount,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          )),
                     ],
                   ),
                 ),
-              )),
+              ],
+            ),
+          ),
         ],
       ),
-    ),
     );
   }
 }
