@@ -3,6 +3,43 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+class SupplierMaster {
+  final String id;
+  final String name;
+  final String phone;
+  final String originLocation;
+  final bool isCommission;
+  final double defaultCommissionPercent;
+
+  const SupplierMaster({
+    required this.id,
+    required this.name,
+    this.phone = '',
+    this.originLocation = '',
+    this.isCommission = true,
+    this.defaultCommissionPercent = 6.0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'phone': phone,
+        'originLocation': originLocation,
+        'isCommission': isCommission,
+        'defaultCommissionPercent': defaultCommissionPercent,
+      };
+
+  factory SupplierMaster.fromJson(Map<String, dynamic> json) => SupplierMaster(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        phone: json['phone'] as String? ?? '',
+        originLocation: json['originLocation'] as String? ?? '',
+        isCommission: json['isCommission'] as bool? ?? true,
+        defaultCommissionPercent:
+            (json['defaultCommissionPercent'] as num?)?.toDouble() ?? 6.0,
+      );
+}
+
 class UnitMaster {
   final String id;
   final String name;
@@ -113,16 +150,19 @@ class SubCustomerMaster {
 class MastersService extends ChangeNotifier {
   static const _itemsKey = 'meenflow_master_items_v1';
   static const _unitsKey = 'meenflow_master_units_v1';
+  static const _suppliersKey = 'meenflow_master_suppliers_v1';
   static const _mainCustKey = 'meenflow_master_main_cust_v1';
   static const _subCustKey = 'meenflow_master_sub_cust_v1';
   final Uuid _uuid = const Uuid();
 
   List<UnitMaster> _units = [];
+  List<SupplierMaster> _suppliers = [];
   List<FishItemMaster> _items = [];
   List<MainCustomerMaster> _mainCustomers = [];
   List<SubCustomerMaster> _subCustomers = [];
 
   List<UnitMaster> get units => List.unmodifiable(_units);
+  List<SupplierMaster> get suppliers => List.unmodifiable(_suppliers);
   List<FishItemMaster> get items => List.unmodifiable(_items);
   List<MainCustomerMaster> get mainCustomers =>
       List.unmodifiable(_mainCustomers);
@@ -131,6 +171,7 @@ class MastersService extends ChangeNotifier {
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     final uRaw = prefs.getString(_unitsKey);
+    final supRaw = prefs.getString(_suppliersKey);
     final iRaw = prefs.getString(_itemsKey);
     final mRaw = prefs.getString(_mainCustKey);
     final sRaw = prefs.getString(_subCustKey);
@@ -138,6 +179,11 @@ class MastersService extends ChangeNotifier {
     if (uRaw != null) {
       _units = (jsonDecode(uRaw) as List)
           .map((e) => UnitMaster.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    if (supRaw != null) {
+      _suppliers = (jsonDecode(supRaw) as List)
+          .map((e) => SupplierMaster.fromJson(e as Map<String, dynamic>))
           .toList();
     }
 
@@ -165,6 +211,24 @@ class MastersService extends ChangeNotifier {
   }
 
   void _seedDefaults() {
+    _suppliers = const [
+      SupplierMaster(
+        id: 'sup-1',
+        name: 'Goa Marine Suppliers',
+        phone: '9822011122',
+        originLocation: 'Goa',
+        isCommission: true,
+        defaultCommissionPercent: 6.0,
+      ),
+      SupplierMaster(
+        id: 'sup-2',
+        name: 'Cochin Harbor Agents',
+        phone: '9847055566',
+        originLocation: 'Ernakulam',
+        isCommission: false,
+        defaultCommissionPercent: 0.0,
+      ),
+    ];
     _units = const [
       UnitMaster(id: 'u-1', name: 'Box (25 kg)', kgEquivalent: 25),
       UnitMaster(id: 'u-2', name: 'Box (50 kg)', kgEquivalent: 50),
@@ -207,11 +271,32 @@ class MastersService extends ChangeNotifier {
     await prefs.setString(
         _unitsKey, jsonEncode(_units.map((e) => e.toJson()).toList()));
     await prefs.setString(
+        _suppliersKey, jsonEncode(_suppliers.map((e) => e.toJson()).toList()));
+    await prefs.setString(
         _itemsKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
     await prefs.setString(_mainCustKey,
         jsonEncode(_mainCustomers.map((e) => e.toJson()).toList()));
     await prefs.setString(_subCustKey,
         jsonEncode(_subCustomers.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> addSupplier({
+    required String name,
+    required String phone,
+    required String originLocation,
+    required bool isCommission,
+    required double commissionPercent,
+  }) async {
+    _suppliers.add(SupplierMaster(
+      id: _uuid.v4(),
+      name: name.trim(),
+      phone: phone.trim(),
+      originLocation: originLocation.trim(),
+      isCommission: isCommission,
+      defaultCommissionPercent: isCommission ? commissionPercent : 0,
+    ));
+    await _persist();
+    notifyListeners();
   }
 
   Future<void> addUnit(String name, double kgEquivalent) async {

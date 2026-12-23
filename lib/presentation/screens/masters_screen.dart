@@ -14,6 +14,11 @@ class MastersScreen extends StatefulWidget {
 class _MastersScreenState extends State<MastersScreen> {
   final _unitNameCtrl = TextEditingController();
   final _unitKgCtrl = TextEditingController(text: '25');
+  final _supNameCtrl = TextEditingController();
+  final _supPhoneCtrl = TextEditingController();
+  final _supOriginCtrl = TextEditingController();
+  final _supCommCtrl = TextEditingController(text: '6');
+  bool _supIsCommission = true;
   final _itemNameCtrl = TextEditingController();
   final _itemKgCtrl = TextEditingController(text: '25');
   final _itemPriceCtrl = TextEditingController();
@@ -29,6 +34,10 @@ class _MastersScreenState extends State<MastersScreen> {
   void dispose() {
     _unitNameCtrl.dispose();
     _unitKgCtrl.dispose();
+    _supNameCtrl.dispose();
+    _supPhoneCtrl.dispose();
+    _supOriginCtrl.dispose();
+    _supCommCtrl.dispose();
     _itemNameCtrl.dispose();
     _itemKgCtrl.dispose();
     _itemPriceCtrl.dispose();
@@ -47,7 +56,7 @@ class _MastersScreenState extends State<MastersScreen> {
     }
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Column(
         children: [
           Container(
@@ -60,6 +69,7 @@ class _MastersScreenState extends State<MastersScreen> {
               tabs: [
                 Tab(icon: Icon(Icons.set_meal), text: 'Fish Items'),
                 Tab(icon: Icon(Icons.straighten), text: 'Units'),
+                Tab(icon: Icon(Icons.local_shipping), text: 'Suppliers'),
                 Tab(icon: Icon(Icons.store), text: 'Main Customers'),
                 Tab(icon: Icon(Icons.group), text: 'Sub-Customers'),
               ],
@@ -226,7 +236,120 @@ class _MastersScreenState extends State<MastersScreen> {
                   ),
                 ),
 
-                // Tab 3: Main Customers
+                // Tab 3: Suppliers & Commission
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Add Supplier Master',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _supNameCtrl,
+                                decoration: const InputDecoration(
+                                    labelText: 'Supplier / Party Name'),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _supPhoneCtrl,
+                                      keyboardType: TextInputType.phone,
+                                      decoration: const InputDecoration(
+                                          labelText: 'Phone'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _supOriginCtrl,
+                                      decoration: const InputDecoration(
+                                          labelText: 'Origin (e.g. Goa)'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SwitchListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: const Text('Commission'),
+                                      value: _supIsCommission,
+                                      onChanged: (v) => setState(
+                                          () => _supIsCommission = v),
+                                    ),
+                                  ),
+                                  if (_supIsCommission) ...[
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _supCommCtrl,
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(
+                                            labelText: 'Comm %'),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton.icon(
+                                onPressed: () async {
+                                  if (_supNameCtrl.text.trim().isEmpty) return;
+                                  await masters.addSupplier(
+                                    name: _supNameCtrl.text,
+                                    phone: _supPhoneCtrl.text,
+                                    originLocation: _supOriginCtrl.text,
+                                    isCommission: _supIsCommission,
+                                    commissionPercent:
+                                        double.tryParse(_supCommCtrl.text) ?? 6,
+                                  );
+                                  _supNameCtrl.clear();
+                                  _supPhoneCtrl.clear();
+                                  _supOriginCtrl.clear();
+                                },
+                                icon: const Icon(Icons.add),
+                                label: const Text('Save Supplier'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ...masters.suppliers.map((s) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              leading: const Icon(Icons.local_shipping,
+                                  color: AppTheme.deepTeal),
+                              title: Text(s.name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600)),
+                              subtitle: Text(
+                                  '${s.originLocation} • ${s.phone.isEmpty ? 'No phone' : s.phone}'),
+                              trailing: Chip(
+                                label: Text(s.isCommission
+                                    ? 'Comm ${s.defaultCommissionPercent.toStringAsFixed(0)}%'
+                                    : 'Cash'),
+                              ),
+                            ),
+                          )),
+                    ],
+                  ),
+                ),
+
+                // Tab 4: Main Customers
                 SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Column(
