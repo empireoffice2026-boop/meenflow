@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/user_directory_service.dart';
 import 'core/connectivity/connectivity_service.dart';
+import 'core/market/crate_service.dart';
 import 'core/market/market_operations_service.dart';
 import 'core/market/masters_service.dart';
 import 'core/sync/sync_outbox.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local/local_wholesale_repository.dart';
 import 'domain/entities/role_user.dart';
+import 'presentation/screens/crates_screen.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/intake_screen.dart';
 import 'presentation/screens/ledger_screen.dart';
@@ -35,6 +37,9 @@ void main() async {
   final masters = MastersService();
   await masters.initialize();
 
+  final crateSvc = CrateService();
+  await crateSvc.initialize();
+
   final connectivity = ConnectivityService();
   final syncStatus = SyncStatusNotifier();
   final repository = LocalWholesaleRepository(
@@ -51,6 +56,7 @@ void main() async {
         ChangeNotifierProvider.value(value: userDirectory),
         ChangeNotifierProvider.value(value: marketOps),
         ChangeNotifierProvider.value(value: masters),
+        ChangeNotifierProvider.value(value: crateSvc),
         ChangeNotifierProvider.value(value: connectivity),
         ChangeNotifierProvider.value(value: syncStatus),
         ChangeNotifierProvider.value(value: repository),
@@ -136,6 +142,14 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
           icon: Icon(Icons.category_outlined),
           selectedIcon: Icon(Icons.category),
           label: 'Masters',
+        ),
+      ));
+      tabs.add((
+        screen: const CratesScreen(),
+        dest: const NavigationDestination(
+          icon: Icon(Icons.inventory_outlined),
+          selectedIcon: Icon(Icons.inventory),
+          label: 'Crates',
         ),
       ));
       tabs.add((
