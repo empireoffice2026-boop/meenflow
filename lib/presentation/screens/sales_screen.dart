@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/market/market_operations_service.dart';
 import '../../core/market/masters_service.dart';
+import '../../core/notifications/whatsapp_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
 import '../../domain/entities/sale_invoice.dart';
@@ -59,8 +60,20 @@ class _SalesScreenState extends State<SalesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              'Rate ₹${rate.toStringAsFixed(0)}/kg is below Manager Bottom Price (₹${alloc.bottomPricePerKg.toStringAsFixed(0)}/kg)!'),
+              'Rate ₹${rate.toStringAsFixed(0)}/kg is below Bottom Price (₹${alloc.bottomPricePerKg.toStringAsFixed(0)}/kg)!'),
           backgroundColor: Colors.red,
+          action: SnackBarAction(
+            label: 'WhatsApp Approval',
+            textColor: Colors.white,
+            onPressed: () {
+              WhatsAppService.sendPriceApprovalRequest(
+                salespersonName: alloc.salespersonName,
+                species: alloc.species,
+                requestedRate: rate,
+                bottomPrice: alloc.bottomPricePerKg,
+              );
+            },
+          ),
         ),
       );
       return;
@@ -344,20 +357,39 @@ class _SalesScreenState extends State<SalesScreen> {
                   title: Text('${inv.invoiceNumber} • ${inv.customerName}'),
                   subtitle: Text(
                       '${inv.species} • ${inv.weightKg} kg @ ₹${inv.ratePerKg}/kg (${inv.paymentMode})'),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  trailing: Wrap(
+                    spacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        currency.format(inv.totalAmount),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            currency.format(inv.totalAmount),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          if (inv.balanceDue > 0)
+                            Text(
+                              'Due: ${currency.format(inv.balanceDue)}',
+                              style: const TextStyle(
+                                  color: AppTheme.coralOrange, fontSize: 12),
+                            ),
+                        ],
                       ),
-                      if (inv.balanceDue > 0)
-                        Text(
-                          'Due: ${currency.format(inv.balanceDue)}',
-                          style: const TextStyle(
-                              color: AppTheme.coralOrange, fontSize: 12),
+                      IconButton(
+                        tooltip: 'Send Invoice on WhatsApp',
+                        icon: Icon(Icons.chat, color: Colors.green.shade700),
+                        onPressed: () => WhatsAppService.sendInvoice(
+                          invoiceNumber: inv.invoiceNumber,
+                          customerName: inv.customerName,
+                          species: inv.species,
+                          weightKg: inv.weightKg,
+                          ratePerKg: inv.ratePerKg,
+                          totalAmount: inv.totalAmount,
+                          balanceDue: inv.balanceDue,
                         ),
+                      ),
                     ],
                   ),
                 ),

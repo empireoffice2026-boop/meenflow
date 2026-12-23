@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/notifications/whatsapp_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
 import '../../domain/entities/ledger_entry.dart';
@@ -127,16 +128,31 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 child: ListTile(
                   title: Text(entry.partyName),
                   subtitle: Text(entry.note),
-                  trailing: Text(
-                    entry.debitAmount > 0
-                        ? '+ ${currency.format(entry.debitAmount)} Due'
-                        : '- ${currency.format(entry.creditAmount)} Paid',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: entry.debitAmount > 0
-                          ? AppTheme.coralOrange
-                          : Colors.green.shade700,
-                    ),
+                  trailing: Wrap(
+                    spacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        entry.debitAmount > 0
+                            ? '+ ${currency.format(entry.debitAmount)} Due'
+                            : '- ${currency.format(entry.creditAmount)} Paid',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: entry.debitAmount > 0
+                              ? AppTheme.coralOrange
+                              : Colors.green.shade700,
+                        ),
+                      ),
+                      if (entry.debitAmount > 0)
+                        IconButton(
+                          tooltip: 'Send WhatsApp Reminder',
+                          icon: Icon(Icons.chat, color: Colors.green.shade700),
+                          onPressed: () => WhatsAppService.sendPaymentReminder(
+                            customerName: entry.partyName,
+                            amountDue: entry.debitAmount,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               )),
