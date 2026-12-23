@@ -5,8 +5,10 @@ class ConsignmentFishItem {
   final String species;
   final int totalBoxes;
   final int allocatedBoxes;
+  final double kgPerBox;
   final double weightKg;
   final double costPerKg;
+  final double sellingPricePerKg;
   final double bottomPricePerKg;
 
   const ConsignmentFishItem({
@@ -14,8 +16,10 @@ class ConsignmentFishItem {
     required this.species,
     required this.totalBoxes,
     this.allocatedBoxes = 0,
+    this.kgPerBox = 20.0,
     required this.weightKg,
     required this.costPerKg,
+    this.sellingPricePerKg = 0,
     required this.bottomPricePerKg,
   });
 
@@ -23,6 +27,7 @@ class ConsignmentFishItem {
 
   ConsignmentFishItem copyWith({
     int? allocatedBoxes,
+    double? sellingPricePerKg,
     double? bottomPricePerKg,
   }) =>
       ConsignmentFishItem(
@@ -30,8 +35,10 @@ class ConsignmentFishItem {
         species: species,
         totalBoxes: totalBoxes,
         allocatedBoxes: allocatedBoxes ?? this.allocatedBoxes,
+        kgPerBox: kgPerBox,
         weightKg: weightKg,
         costPerKg: costPerKg,
+        sellingPricePerKg: sellingPricePerKg ?? this.sellingPricePerKg,
         bottomPricePerKg: bottomPricePerKg ?? this.bottomPricePerKg,
       );
 
@@ -40,8 +47,10 @@ class ConsignmentFishItem {
         'species': species,
         'totalBoxes': totalBoxes,
         'allocatedBoxes': allocatedBoxes,
+        'kgPerBox': kgPerBox,
         'weightKg': weightKg,
         'costPerKg': costPerKg,
+        'sellingPricePerKg': sellingPricePerKg,
         'bottomPricePerKg': bottomPricePerKg,
       };
 
@@ -51,8 +60,11 @@ class ConsignmentFishItem {
         species: json['species'] as String,
         totalBoxes: (json['totalBoxes'] as num).toInt(),
         allocatedBoxes: (json['allocatedBoxes'] as num?)?.toInt() ?? 0,
+        kgPerBox: (json['kgPerBox'] as num?)?.toDouble() ?? 20.0,
         weightKg: (json['weightKg'] as num).toDouble(),
         costPerKg: (json['costPerKg'] as num).toDouble(),
+        sellingPricePerKg:
+            (json['sellingPricePerKg'] as num?)?.toDouble() ?? 0,
         bottomPricePerKg: (json['bottomPricePerKg'] as num).toDouble(),
       );
 }

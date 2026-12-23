@@ -171,13 +171,25 @@ class DashboardScreen extends StatelessWidget {
                   subtitle: Text(
                     '${a.vehicleNumber} (${a.originLocation}) • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg',
                   ),
-                  trailing: Text(
-                    '${a.availableBoxes} / ${a.allocatedBoxes} boxes',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: AppTheme.deepTeal,
-                    ),
+                  trailing: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${a.availableBoxes} / ${a.allocatedBoxes} boxes',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppTheme.deepTeal,
+                        ),
+                      ),
+                      if (a.availableBoxes > 0)
+                        TextButton(
+                          onPressed: () =>
+                              market.returnUnsoldBoxes(a.id),
+                          child: const Text('Return Unsold'),
+                        ),
+                    ],
                   ),
                 ),
               )),

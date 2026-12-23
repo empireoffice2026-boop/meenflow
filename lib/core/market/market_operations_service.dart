@@ -230,4 +230,32 @@ class MarketOperationsService extends ChangeNotifier {
     await _persist();
     notifyListeners();
   }
+
+  /// End-of-day: Salesperson returns unsold boxes back to the company.
+  Future<void> returnUnsoldBoxes(String allocationId) async {
+    final aIndex = _allocations.indexWhere((a) => a.id == allocationId);
+    if (aIndex == -1) return;
+    final alloc = _allocations[aIndex];
+    final unsold = alloc.availableBoxes;
+    if (unsold <= 0) return;
+
+    final cIndex =
+        _consignments.indexWhere((c) => c.id == alloc.consignmentId);
+    if (cIndex != -1) {
+      final c = _consignments[cIndex];
+      final updatedItems = c.items.map((i) {
+        if (i.id == alloc.fishItemId) {
+          return i.copyWith(
+            allocatedBoxes: (i.allocatedBoxes - unsold).clamp(0, i.totalBoxes),
+          );
+        }
+        return i;
+      }).toList();
+      _consignments[cIndex] = c.copyWith(items: updatedItems);
+    }
+
+    _allocations.removeAt(aIndex);
+    await _persist();
+    notifyListeners();
+  }
 }
