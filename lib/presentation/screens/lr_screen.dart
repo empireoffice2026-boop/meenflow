@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/market/market_operations_service.dart';
@@ -28,6 +29,19 @@ class _LRScreenState extends State<LRScreen> {
 
   SettlementType _settlement = SettlementType.commission;
   final List<ConsignmentFishItem> _pendingItems = [];
+  DateTime _lrDate = DateTime.now();
+
+  String _nextLrNumber(List<VehicleConsignment> existing) {
+    int maxNum = 1000;
+    for (final c in existing) {
+      final m = RegExp(r'LR-(\d+)').firstMatch(c.lrNumber);
+      if (m != null) {
+        final v = int.tryParse(m.group(1) ?? '') ?? 0;
+        if (v > maxNum) maxNum = v;
+      }
+    }
+    return 'LR-${maxNum + 1}';
+  }
 
   @override
   void dispose() {
@@ -129,6 +143,9 @@ class _LRScreenState extends State<LRScreen> {
     final masters = context.watch<MastersService>();
     final market = context.watch<MarketOperationsService>();
 
+    if (_lrCtrl.text.trim().isEmpty) {
+      _lrCtrl.text = _nextLrNumber(market.consignments);
+    }
     if (_selectedMasterItemId == null && masters.items.isNotEmpty) {
       _selectedMasterItemId = masters.items.first.id;
       _speciesCtrl.text = masters.items.first.name;
@@ -161,10 +178,38 @@ class _LRScreenState extends State<LRScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextField(
-                            controller: _lrCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'LR Number'),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _lrCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'LR Series No.'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () async {
+                                    final picked = await showDatePicker(
+                                      context: context,
+                                      initialDate: _lrDate,
+                                      firstDate: DateTime(2024),
+                                      lastDate: DateTime(2030),
+                                    );
+                                    if (picked != null) {
+                                      setState(() => _lrDate = picked);
+                                    }
+                                  },
+                                  child: InputDecorator(
+                                    decoration: const InputDecoration(
+                                        labelText: 'LR Date'),
+                                    child: Text(DateFormat('dd MMM yyyy')
+                                        .format(_lrDate)),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 10),
                           if (masters.suppliers.isNotEmpty) ...[
@@ -355,9 +400,9 @@ class _LRScreenState extends State<LRScreen> {
                               leading: const Icon(Icons.receipt_long,
                                   color: AppTheme.deepTeal),
                               title: Text(
-                                  '${c.lrNumber.isNotEmpty ? 'LR ${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
+                                  '${c.lrNumber.isNotEmpty ? '${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
                               subtitle: Text(
-                                  '${c.supplierName} (${c.originLocation}) • ${c.items.length} batches'),
+                                  '${DateFormat('dd MMM yyyy').format(c.acceptedAt)} • ${c.supplierName} (${c.originLocation}) • ${c.items.length} batches'),
                               children: c.items.map((item) {
                                 final itemAllocs = market.allocations
                                     .where((a) => a.fishItemId == item.id)
