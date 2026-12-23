@@ -132,6 +132,7 @@ class MarketOperationsService extends ChangeNotifier {
   }
 
   Future<void> acceptVehicle({
+    String lrNumber = '',
     required String vehicleNumber,
     required String originLocation,
     required String supplierName,
@@ -141,6 +142,7 @@ class MarketOperationsService extends ChangeNotifier {
   }) async {
     final consignment = VehicleConsignment(
       id: _uuid.v4(),
+      lrNumber: lrNumber.trim(),
       vehicleNumber: vehicleNumber.trim(),
       originLocation: originLocation.trim(),
       supplierName: supplierName.trim(),

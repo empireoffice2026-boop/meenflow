@@ -71,6 +71,7 @@ class ConsignmentFishItem {
 
 class VehicleConsignment {
   final String id;
+  final String lrNumber;
   final String vehicleNumber;
   final String originLocation; // e.g. Goa, Ernakulam
   final String supplierName;
@@ -81,6 +82,7 @@ class VehicleConsignment {
 
   const VehicleConsignment({
     required this.id,
+    this.lrNumber = '',
     required this.vehicleNumber,
     required this.originLocation,
     required this.supplierName,
@@ -93,6 +95,7 @@ class VehicleConsignment {
   VehicleConsignment copyWith({List<ConsignmentFishItem>? items}) =>
       VehicleConsignment(
         id: id,
+        lrNumber: lrNumber,
         vehicleNumber: vehicleNumber,
         originLocation: originLocation,
         supplierName: supplierName,
@@ -104,6 +107,7 @@ class VehicleConsignment {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'lrNumber': lrNumber,
         'vehicleNumber': vehicleNumber,
         'originLocation': originLocation,
         'supplierName': supplierName,
@@ -116,6 +120,7 @@ class VehicleConsignment {
   factory VehicleConsignment.fromJson(Map<String, dynamic> json) =>
       VehicleConsignment(
         id: json['id'] as String,
+        lrNumber: json['lrNumber'] as String? ?? '',
         vehicleNumber: json['vehicleNumber'] as String,
         originLocation: json['originLocation'] as String,
         supplierName: json['supplierName'] as String,

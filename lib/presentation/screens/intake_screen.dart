@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/auth/user_directory_service.dart';
 import '../../core/market/market_operations_service.dart';
+import '../../core/market/masters_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/vehicle_consignment.dart';
 
@@ -15,6 +16,7 @@ class IntakeScreen extends StatefulWidget {
 
 class _IntakeScreenState extends State<IntakeScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _lrCtrl = TextEditingController();
   final _vehicleCtrl = TextEditingController();
   final _originCtrl = TextEditingController();
   final _supplierCtrl = TextEditingController();
@@ -30,6 +32,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
 
   @override
   void dispose() {
+    _lrCtrl.dispose();
     _vehicleCtrl.dispose();
     _originCtrl.dispose();
     _supplierCtrl.dispose();
@@ -90,6 +93,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
       if (_pendingItems.isEmpty) return;
     }
     await context.read<MarketOperationsService>().acceptVehicle(
+          lrNumber: _lrCtrl.text,
           vehicleNumber: _vehicleCtrl.text,
           originLocation: _originCtrl.text,
           supplierName: _supplierCtrl.text,
@@ -99,6 +103,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
         );
     if (!mounted) return;
     setState(() => _pendingItems.clear());
+    _lrCtrl.clear();
     _vehicleCtrl.clear();
     _originCtrl.clear();
     _supplierCtrl.clear();
@@ -242,10 +247,50 @@ class _IntakeScreenState extends State<IntakeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Accept Incoming Vehicle',
+                    const Text('LR & Vehicle Intake',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _lrCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'LR Number (from WhatsApp)'),
+                    ),
+                    const SizedBox(height: 10),
+                    if (context.watch<MastersService>().suppliers.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                            labelText: 'Select Supplier (Auto-fills Origin & Comm)'),
+                        items: context
+                            .watch<MastersService>()
+                            .suppliers
+                            .map((s) => DropdownMenuItem(
+                                  value: s.id,
+                                  child: Text('${s.name} (${s.originLocation})'),
+                                ))
+                            .toList(),
+                        onChanged: (id) {
+                          final sup = context
+                              .read<MastersService>()
+                              .suppliers
+                              .where((s) => s.id == id)
+                              .firstOrNull;
+                          if (sup != null) {
+                            setState(() {
+                              _supplierCtrl.text = sup.name;
+                              _originCtrl.text = sup.originLocation;
+                              _settlement = sup.isCommission
+                                  ? SettlementType.commission
+                                  : SettlementType.cash;
+                              _commissionCtrl.text =
+                                  sup.defaultCommissionPercent.toStringAsFixed(0);
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     Row(
                       children: [
                         Expanded(
@@ -432,7 +477,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '${c.vehicleNumber} • ${c.originLocation}',
+                            '${c.lrNumber.isNotEmpty ? 'LR ${c.lrNumber} • ' : ''}${c.vehicleNumber} • ${c.originLocation}',
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 15),
                           ),
