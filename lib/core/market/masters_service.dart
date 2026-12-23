@@ -316,6 +316,34 @@ class MastersService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateSupplier({
+    required String id,
+    required String name,
+    required String phone,
+    required String originLocation,
+    required bool isCommission,
+    required double commissionPercent,
+  }) async {
+    final idx = _suppliers.indexWhere((s) => s.id == id);
+    if (idx == -1 || name.trim().isEmpty) return;
+    _suppliers[idx] = SupplierMaster(
+      id: id,
+      name: name.trim(),
+      phone: phone.trim(),
+      originLocation: originLocation.trim(),
+      isCommission: isCommission,
+      defaultCommissionPercent: isCommission ? commissionPercent : 0,
+    );
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> deleteSupplier(String id) async {
+    _suppliers.removeWhere((s) => s.id == id);
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> addUnit(String name, double kgEquivalent) async {
     _units.add(UnitMaster(
       id: _uuid.v4(),
@@ -370,6 +398,24 @@ class MastersService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateMainCustomer(String id, String name, String phone) async {
+    final idx = _mainCustomers.indexWhere((c) => c.id == id);
+    if (idx == -1 || name.trim().isEmpty) return;
+    _mainCustomers[idx] = MainCustomerMaster(
+      id: id,
+      name: name.trim(),
+      phone: phone.trim(),
+    );
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> deleteMainCustomer(String id) async {
+    _mainCustomers.removeWhere((c) => c.id == id);
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> addSubCustomer(
       String mainCustomerId, String name, String phone) async {
     _subCustomers.add(SubCustomerMaster(
@@ -378,6 +424,25 @@ class MastersService extends ChangeNotifier {
       name: name.trim(),
       phone: phone.trim(),
     ));
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> updateSubCustomer(String id, String name, String phone) async {
+    final idx = _subCustomers.indexWhere((s) => s.id == id);
+    if (idx == -1 || name.trim().isEmpty) return;
+    _subCustomers[idx] = SubCustomerMaster(
+      id: id,
+      mainCustomerId: _subCustomers[idx].mainCustomerId,
+      name: name.trim(),
+      phone: phone.trim(),
+    );
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> deleteSubCustomer(String id) async {
+    _subCustomers.removeWhere((s) => s.id == id);
     await _persist();
     notifyListeners();
   }
