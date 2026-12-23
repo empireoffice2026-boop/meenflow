@@ -99,41 +99,13 @@ class _MastersScreenState extends State<MastersScreen> {
                                 decoration: const InputDecoration(
                                     labelText: 'Fish Name (e.g. Pomfret)'),
                               ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _itemKgCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                          labelText: 'kg / Box'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _itemPriceCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Bottom ₹/kg'),
-                                    ),
-                                  ),
-                                ],
-                              ),
                               const SizedBox(height: 12),
                               ElevatedButton.icon(
                                 onPressed: () async {
-                                  final kg =
-                                      double.tryParse(_itemKgCtrl.text) ?? 25;
-                                  final price =
-                                      double.tryParse(_itemPriceCtrl.text) ??
-                                          200;
                                   if (_itemNameCtrl.text.trim().isEmpty) return;
                                   await masters.addFishItem(
-                                      _itemNameCtrl.text, kg, price);
+                                      _itemNameCtrl.text, 25, 0);
                                   _itemNameCtrl.clear();
-                                  _itemPriceCtrl.clear();
                                 },
                                 icon: const Icon(Icons.add),
                                 label: const Text('Save Fish Item'),
@@ -151,8 +123,6 @@ class _MastersScreenState extends State<MastersScreen> {
                               title: Text(i.name,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600)),
-                              subtitle: Text(
-                                  '${i.defaultKgPerBox.toStringAsFixed(0)} kg/box • Bottom ₹${i.defaultBottomPrice.toStringAsFixed(0)}/kg'),
                             ),
                           )),
                     ],
