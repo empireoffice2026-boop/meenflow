@@ -20,6 +20,7 @@ class _LRScreenState extends State<LRScreen> {
   final _supplierCtrl = TextEditingController();
   final _commissionCtrl = TextEditingController(text: '6');
   final _speciesCtrl = TextEditingController();
+  String? _selectedMasterItemId;
   final _boxesCtrl = TextEditingController();
   final _weightCtrl = TextEditingController();
   final _costCtrl = TextEditingController();
@@ -44,31 +45,32 @@ class _LRScreenState extends State<LRScreen> {
   }
 
   void _addItem() {
-    final species = _speciesCtrl.text.trim();
+    final speciesBase = _speciesCtrl.text.trim();
     final boxes = int.tryParse(_boxesCtrl.text.trim());
     final weight = double.tryParse(_weightCtrl.text.trim());
     final cost = double.tryParse(_costCtrl.text.trim()) ?? 0;
     final bottom = double.tryParse(_bottomPriceCtrl.text.trim()) ?? 0;
-    if (species.isEmpty || boxes == null || weight == null) {
+    if (speciesBase.isEmpty || boxes == null || weight == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter Fish Species, Boxes & Weight')),
+        const SnackBar(content: Text('Select Fish Item, Boxes & Weight')),
       );
       return;
     }
+    final lrTag =
+        _lrCtrl.text.trim().isNotEmpty ? ' [LR ${_lrCtrl.text.trim()}]' : '';
+    final batchName = '$speciesBase • ${weight.toStringAsFixed(0)}kg$lrTag';
     setState(() {
       _pendingItems.add(ConsignmentFishItem(
         id: '',
-        species: species,
+        species: batchName,
         totalBoxes: boxes,
-        weightKg: weight,
+        kgPerBox: weight,
+        weightKg: weight * boxes,
         costPerKg: cost,
         bottomPricePerKg: bottom,
       ));
-      _speciesCtrl.clear();
       _boxesCtrl.clear();
       _weightCtrl.clear();
-      _costCtrl.clear();
-      _bottomPriceCtrl.clear();
     });
   }
 
@@ -110,170 +112,218 @@ class _LRScreenState extends State<LRScreen> {
     final masters = context.watch<MastersService>();
     final market = context.watch<MarketOperationsService>();
 
-    return SizedBox.expand(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'LR Entry (Lorry Receipt)',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textDark,
-              ),
+    if (_selectedMasterItemId == null && masters.items.isNotEmpty) {
+      _selectedMasterItemId = masters.items.first.id;
+      _speciesCtrl.text = masters.items.first.name;
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Container(
+            color: Colors.white,
+            child: const TabBar(
+              labelColor: AppTheme.deepTeal,
+              unselectedLabelColor: AppTheme.textMuted,
+              indicatorColor: AppTheme.deepTeal,
+              tabs: [
+                Tab(icon: Icon(Icons.add_box_outlined), text: 'New LR'),
+                Tab(icon: Icon(Icons.list_alt), text: 'LR Reports'),
+              ],
             ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: _lrCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'LR Number (from WhatsApp)'),
-                    ),
-                    const SizedBox(height: 10),
-                    if (masters.suppliers.isNotEmpty) ...[
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        decoration:
-                            const InputDecoration(labelText: 'Supplier'),
-                        items: masters.suppliers
-                            .map((s) => DropdownMenuItem(
-                                  value: s.id,
-                                  child:
-                                      Text('${s.name} (${s.originLocation})'),
-                                ))
-                            .toList(),
-                        onChanged: (id) {
-                          final sup = masters.suppliers
-                              .where((s) => s.id == id)
-                              .firstOrNull;
-                          if (sup != null) {
-                            setState(() {
-                              _supplierCtrl.text = sup.name;
-                              _originCtrl.text = sup.originLocation;
-                              _settlement = sup.isCommission
-                                  ? SettlementType.commission
-                                  : SettlementType.cash;
-                              _commissionCtrl.text =
-                                  sup.defaultCommissionPercent.toStringAsFixed(0);
-                            });
-                          }
-                        },
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
+                            controller: _lrCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'LR Number (from WhatsApp)'),
+                          ),
+                          const SizedBox(height: 10),
+                          if (masters.suppliers.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                  labelText: 'Supplier'),
+                              items: masters.suppliers
+                                  .map((s) => DropdownMenuItem(
+                                        value: s.id,
+                                        child: Text(
+                                            '${s.name} (${s.originLocation})'),
+                                      ))
+                                  .toList(),
+                              onChanged: (id) {
+                                final sup = masters.suppliers
+                                    .where((s) => s.id == id)
+                                    .firstOrNull;
+                                if (sup != null) {
+                                  setState(() {
+                                    _supplierCtrl.text = sup.name;
+                                    _originCtrl.text = sup.originLocation;
+                                    _settlement = sup.isCommission
+                                        ? SettlementType.commission
+                                        : SettlementType.cash;
+                                    _commissionCtrl.text = sup
+                                        .defaultCommissionPercent
+                                        .toStringAsFixed(0);
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _vehicleCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Vehicle No.'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: _originCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Origin'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(),
+                          const Text('Item Details (Batch per Weight)',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          if (masters.items.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              value: _selectedMasterItemId,
+                              decoration: const InputDecoration(
+                                  labelText: 'Fish Item (from Master)'),
+                              items: masters.items
+                                  .map((i) => DropdownMenuItem(
+                                        value: i.id,
+                                        child: Text(i.name),
+                                      ))
+                                  .toList(),
+                              onChanged: (id) {
+                                final item = masters.items
+                                    .where((i) => i.id == id)
+                                    .firstOrNull;
+                                if (item != null) {
+                                  setState(() {
+                                    _selectedMasterItemId = id;
+                                    _speciesCtrl.text = item.name;
+                                  });
+                                }
+                              },
+                            )
+                          else
+                            TextField(
+                              controller: _speciesCtrl,
+                              decoration: const InputDecoration(
+                                  labelText: 'Fish Species'),
+                            ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _boxesCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration:
+                                      const InputDecoration(labelText: 'Boxes'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: _weightCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Kg / Box'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _addItem,
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add Batch'),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: _saveLR,
+                                icon: const Icon(Icons.save),
+                                label: const Text('Save LR'),
+                              ),
+                            ],
+                          ),
+                          if (_pendingItems.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: _pendingItems
+                                  .map((i) => Chip(
+                                        label: Text(
+                                            '${i.species} (${i.totalBoxes} boxes)'),
+                                        onDeleted: () => setState(
+                                            () => _pendingItems.remove(i)),
+                                      ))
+                                  .toList(),
+                            ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(height: 10),
-                    ],
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _vehicleCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Vehicle No.'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _originCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Origin'),
-                          ),
-                        ),
-                      ],
                     ),
-                    const SizedBox(height: 12),
-                    const Divider(),
-                    const Text('Item Details',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _speciesCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Fish Species'),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _boxesCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration:
-                                const InputDecoration(labelText: 'Boxes'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _weightCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration:
-                                const InputDecoration(labelText: 'Weight (kg)'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _addItem,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Item'),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: _saveLR,
-                          icon: const Icon(Icons.save),
-                          label: const Text('Save LR'),
-                        ),
-                      ],
-                    ),
-                    if (_pendingItems.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: _pendingItems
-                            .map((i) => Chip(
-                                  label: Text(
-                                      '${i.species} • ${i.totalBoxes} boxes • ${i.weightKg}kg'),
-                                  onDeleted: () =>
-                                      setState(() => _pendingItems.remove(i)),
-                                ))
-                            .toList(),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Recorded LRs (${market.consignments.length})',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ...market.consignments.map((c) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: const Icon(Icons.receipt_long,
-                        color: AppTheme.deepTeal),
-                    title: Text(
-                        '${c.lrNumber.isNotEmpty ? 'LR ${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
-                    subtitle: Text(
-                        '${c.supplierName} (${c.originLocation}) • ${c.items.length} items'),
                   ),
-                )),
-          ],
-        ),
+                ),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Recorded LRs (${market.consignments.length})',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      ...market.consignments.map((c) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              leading: const Icon(Icons.receipt_long,
+                                  color: AppTheme.deepTeal),
+                              title: Text(
+                                  '${c.lrNumber.isNotEmpty ? 'LR ${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
+                              subtitle: Text(
+                                  '${c.supplierName} (${c.originLocation}) • ${c.items.length} batches'),
+                            ),
+                          )),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
