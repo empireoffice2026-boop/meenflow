@@ -1,11 +1,11 @@
 {
-    "name": "meenflow",
-    "short_name": "meenflow",
+    "name": "MeenFlow",
+    "short_name": "MeenFlow",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F4C5C",
+    "theme_color": "#0F4C5C",
+    "description": "Fish wholesale and market operations.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
