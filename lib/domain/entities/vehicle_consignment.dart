@@ -63,8 +63,7 @@ class ConsignmentFishItem {
         kgPerBox: (json['kgPerBox'] as num?)?.toDouble() ?? 20.0,
         weightKg: (json['weightKg'] as num).toDouble(),
         costPerKg: (json['costPerKg'] as num).toDouble(),
-        sellingPricePerKg:
-            (json['sellingPricePerKg'] as num?)?.toDouble() ?? 0,
+        sellingPricePerKg: (json['sellingPricePerKg'] as num?)?.toDouble() ?? 0,
         bottomPricePerKg: (json['bottomPricePerKg'] as num).toDouble(),
       );
 }
@@ -91,6 +90,12 @@ class VehicleConsignment {
     required this.items,
     required this.acceptedAt,
   });
+
+  /// LR number for display, without doubling the prefix ("LR LR-1001").
+  String get lrLabel =>
+      lrNumber.isEmpty || lrNumber.toUpperCase().startsWith('LR')
+          ? lrNumber
+          : 'LR $lrNumber';
 
   VehicleConsignment copyWith({List<ConsignmentFishItem>? items}) =>
       VehicleConsignment(
@@ -126,8 +131,7 @@ class VehicleConsignment {
         supplierName: json['supplierName'] as String,
         settlementType:
             SettlementType.values.byName(json['settlementType'] as String),
-        commissionPercent:
-            (json['commissionPercent'] as num?)?.toDouble() ?? 0,
+        commissionPercent: (json['commissionPercent'] as num?)?.toDouble() ?? 0,
         items: (json['items'] as List)
             .map((e) => ConsignmentFishItem.fromJson(e as Map<String, dynamic>))
             .toList(),
@@ -164,9 +168,14 @@ class BoxAllocation {
     required this.allocatedAt,
   });
 
-  int get availableBoxes => (allocatedBoxes - soldBoxes).clamp(0, allocatedBoxes);
+  int get availableBoxes =>
+      (allocatedBoxes - soldBoxes).clamp(0, allocatedBoxes);
 
-  BoxAllocation copyWith({int? soldBoxes, double? bottomPricePerKg}) =>
+  BoxAllocation copyWith({
+    int? allocatedBoxes,
+    int? soldBoxes,
+    double? bottomPricePerKg,
+  }) =>
       BoxAllocation(
         id: id,
         consignmentId: consignmentId,
@@ -176,7 +185,7 @@ class BoxAllocation {
         species: species,
         salespersonId: salespersonId,
         salespersonName: salespersonName,
-        allocatedBoxes: allocatedBoxes,
+        allocatedBoxes: allocatedBoxes ?? this.allocatedBoxes,
         soldBoxes: soldBoxes ?? this.soldBoxes,
         bottomPricePerKg: bottomPricePerKg ?? this.bottomPricePerKg,
         allocatedAt: allocatedAt,

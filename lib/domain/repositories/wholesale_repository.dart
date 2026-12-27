@@ -11,8 +11,18 @@ abstract class WholesaleRepository {
   List<SaleInvoice> get invoices;
   List<LedgerEntry> get ledgerEntries;
 
+  /// Outstanding amount per customer: credit bills minus payments received.
+  /// Negative means the customer has paid in advance.
+  Map<String, double> get customerBalances;
+
+  /// Next number in the MF- series.
+  String nextInvoiceNumber();
+
   Future<void> addFishLot(FishLot lot);
-  Future<void> recordSale(SaleInvoice invoice);
+
+  /// Records a bill. Set [fromAllocation] when the stock comes from a
+  /// salesperson's box allocation, so no warehouse lot is deducted.
+  Future<void> recordSale(SaleInvoice invoice, {bool fromAllocation = false});
   Future<void> addLedgerPayment({
     required String tenantId,
     required String partyName,

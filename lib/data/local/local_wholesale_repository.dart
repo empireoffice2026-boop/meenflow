@@ -27,6 +27,7 @@ class LocalWholesaleRepository extends ChangeNotifier
   List<SaleInvoice> _invoices = [];
   List<LedgerEntry> _ledgerEntries = [];
   List<SyncOutboxItem> _outbox = [];
+  bool _syncInProgress = false;
 
   LocalWholesaleRepository({
     required ConnectivityService connectivity,
@@ -46,6 +47,31 @@ class LocalWholesaleRepository extends ChangeNotifier
 
   @override
   List<LedgerEntry> get ledgerEntries => List.unmodifiable(_ledgerEntries);
+
+  @override
+  Map<String, double> get customerBalances {
+    final names = <String, String>{};
+    final totals = <String, double>{};
+    // Oldest first, so the name used on the original bill is the one shown.
+    for (final e in _ledgerEntries.reversed) {
+      if (e.partyType != LedgerPartyType.customer) continue;
+      final key = e.partyName.trim().toLowerCase();
+      names.putIfAbsent(key, () => e.partyName.trim());
+      totals[key] = (totals[key] ?? 0) + e.debitAmount - e.creditAmount;
+    }
+    return {for (final k in totals.keys) names[k]!: totals[k]!};
+  }
+
+  @override
+  String nextInvoiceNumber() {
+    var maxNum = 1000;
+    for (final inv in _invoices) {
+      final m = RegExp(r'^MF-(\d+)$').firstMatch(inv.invoiceNumber);
+      final v = int.tryParse(m?.group(1) ?? '') ?? 0;
+      if (v > maxNum) maxNum = v;
+    }
+    return 'MF-${maxNum + 1}';
+  }
 
   void _onConnectivityChanged() {
     if (_connectivity.isOnline && _outbox.isNotEmpty) {
@@ -148,13 +174,14 @@ class LocalWholesaleRepository extends ChangeNotifier
         _lotsKey, jsonEncode(_lots.map((e) => e.toJson()).toList()));
     await _prefs?.setString(
         _invoicesKey, jsonEncode(_invoices.map((e) => e.toJson()).toList()));
-    await _prefs?.setString(_ledgerKey,
-        jsonEncode(_ledgerEntries.map((e) => e.toJson()).toList()));
+    await _prefs?.setString(
+        _ledgerKey, jsonEncode(_ledgerEntries.map((e) => e.toJson()).toList()));
     await _prefs?.setString(
         _outboxKey, jsonEncode(_outbox.map((e) => e.toJson()).toList()));
   }
 
-  void _enqueue(SyncEntityType type, SyncAction action, Map<String, dynamic> data) {
+  void _enqueue(
+      SyncEntityType type, SyncAction action, Map<String, dynamic> data) {
     _outbox.add(
       SyncOutboxItem(
         id: _uuid.v4(),
@@ -180,21 +207,27 @@ class LocalWholesaleRepository extends ChangeNotifier
   }
 
   @override
-  Future<void> recordSale(SaleInvoice invoice) async {
-    final lotIndex = _lots.indexWhere((l) => l.id == invoice.lotId);
-    if (lotIndex == -1) {
-      throw StateError('Selected fish lot not found.');
-    }
-    final lot = _lots[lotIndex];
-    if (invoice.weightKg > lot.availableWeightKg) {
-      throw StateError(
-          'Insufficient stock: ${lot.availableWeightKg.toStringAsFixed(1)} kg available.');
-    }
+  Future<void> recordSale(
+    SaleInvoice invoice, {
+    bool fromAllocation = false,
+  }) async {
+    if (!fromAllocation) {
+      final lotIndex = _lots.indexWhere((l) => l.id == invoice.lotId);
+      if (lotIndex == -1) {
+        throw StateError('Selected fish lot not found.');
+      }
+      final lot = _lots[lotIndex];
+      if (invoice.weightKg > lot.availableWeightKg) {
+        throw StateError(
+            'Insufficient stock: ${lot.availableWeightKg.toStringAsFixed(1)} kg available.');
+      }
 
-    _lots[lotIndex] = lot.copyWith(
-      availableWeightKg: lot.availableWeightKg - invoice.weightKg,
-      crateCount: (lot.crateCount - invoice.cratesIssued).clamp(0, lot.crateCount),
-    );
+      _lots[lotIndex] = lot.copyWith(
+        availableWeightKg: lot.availableWeightKg - invoice.weightKg,
+        crateCount:
+            (lot.crateCount - invoice.cratesIssued).clamp(0, lot.crateCount),
+      );
+    }
     _invoices.insert(0, invoice);
     _enqueue(SyncEntityType.saleInvoice, SyncAction.create, invoice.toJson());
 
@@ -249,37 +282,49 @@ class LocalWholesaleRepository extends ChangeNotifier
 
   @override
   Future<void> syncPending() async {
-    if (!_connectivity.isOnline || _outbox.isEmpty) return;
+    if (_syncInProgress || !_connectivity.isOnline || _outbox.isEmpty) return;
 
+    _syncInProgress = true;
     _syncStatus.update(isSyncing: true, lastSyncError: null);
-    final remaining = <SyncOutboxItem>[];
-
-    for (final item in _outbox) {
-      try {
-        await _cloudAdapter.pushOutboxItem(item);
-      } catch (e) {
-        remaining.add(item.copyWith(
-          retryCount: item.retryCount + 1,
-          lastError: e.toString(),
-        ));
+    try {
+      // Each item is tried once per run. Items queued while a push is awaiting
+      // stay in _outbox and are picked up before the loop ends.
+      final attempted = <String>{};
+      while (_connectivity.isOnline) {
+        final item =
+            _outbox.where((i) => !attempted.contains(i.id)).firstOrNull;
+        if (item == null) break;
+        attempted.add(item.id);
+        try {
+          await _cloudAdapter.pushOutboxItem(item);
+          _outbox.removeWhere((i) => i.id == item.id);
+        } catch (e) {
+          final idx = _outbox.indexWhere((i) => i.id == item.id);
+          if (idx != -1) {
+            _outbox[idx] = item.copyWith(
+              retryCount: item.retryCount + 1,
+              lastError: e.toString(),
+            );
+          }
+        }
       }
-    }
 
-    _outbox = remaining;
-    if (_outbox.isEmpty) {
-      _lots = _lots.map((e) => e.copyWith(isSynced: true)).toList();
-      _invoices = _invoices.map((e) => e.copyWith(isSynced: true)).toList();
-      _ledgerEntries =
-          _ledgerEntries.map((e) => e.copyWith(isSynced: true)).toList();
+      if (_outbox.isEmpty) {
+        _lots = _lots.map((e) => e.copyWith(isSynced: true)).toList();
+        _invoices = _invoices.map((e) => e.copyWith(isSynced: true)).toList();
+        _ledgerEntries =
+            _ledgerEntries.map((e) => e.copyWith(isSynced: true)).toList();
+      }
+      await _persistAll();
+    } finally {
+      _syncInProgress = false;
+      _syncStatus.update(
+        pendingCount: _outbox.length,
+        isSyncing: false,
+        lastSyncedAt: _outbox.isEmpty ? DateTime.now() : null,
+        lastSyncError: _outbox.isNotEmpty ? _outbox.last.lastError : null,
+      );
     }
-
-    await _persistAll();
-    _syncStatus.update(
-      pendingCount: _outbox.length,
-      isSyncing: false,
-      lastSyncedAt: DateTime.now(),
-      lastSyncError: _outbox.isNotEmpty ? _outbox.last.lastError : null,
-    );
     notifyListeners();
   }
 

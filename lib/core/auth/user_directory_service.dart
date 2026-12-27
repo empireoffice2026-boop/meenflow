@@ -108,6 +108,18 @@ class UserDirectoryService extends ChangeNotifier {
         _usersKey, jsonEncode(_users.map((e) => e.toJson()).toList()));
   }
 
+  AppUser? userByEmail(String email) {
+    final key = email.trim().toLowerCase();
+    return _users.where((u) => u.email.toLowerCase() == key).firstOrNull;
+  }
+
+  /// Returns the active user matching these credentials, or null.
+  AppUser? authenticate(String email, String password) {
+    final user = userByEmail(email);
+    if (user == null || !user.isActive) return null;
+    return user.password == password.trim() ? user : null;
+  }
+
   AppRole? roleById(String roleId) {
     for (final r in _roles) {
       if (r.id == roleId) return r;
@@ -138,6 +150,9 @@ class UserDirectoryService extends ChangeNotifier {
     required String password,
     required String roleId,
   }) async {
+    if (userByEmail(email) != null) {
+      throw StateError('A user with this email already exists.');
+    }
     _users.add(AppUser(
       id: _uuid.v4(),
       name: name.trim(),

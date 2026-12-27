@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/auth/auth_service.dart';
+import 'core/auth/current_access.dart';
 import 'core/auth/user_directory_service.dart';
 import 'core/connectivity/connectivity_service.dart';
 import 'core/market/crate_service.dart';
@@ -11,6 +12,7 @@ import 'core/sync/sync_outbox.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local/local_wholesale_repository.dart';
 import 'domain/entities/role_user.dart';
+import 'presentation/app_tab.dart';
 import 'presentation/screens/crates_screen.dart';
 import 'presentation/screens/dashboard_screen.dart';
 import 'presentation/screens/intake_screen.dart';
@@ -31,6 +33,12 @@ void main() async {
 
   final userDirectory = UserDirectoryService();
   await userDirectory.initialize();
+  // Drop saved sessions that do not belong to a known, active user.
+  final savedSession = auth.session;
+  if (savedSession != null &&
+      !(userDirectory.userByEmail(savedSession.email)?.isActive ?? false)) {
+    await auth.signOut();
+  }
 
   final marketOps = MarketOperationsService();
   await marketOps.initialize();
@@ -90,20 +98,18 @@ class MeenFlowShell extends StatefulWidget {
 }
 
 class _MeenFlowShellState extends State<MeenFlowShell> {
-  int _selectedIndex = 0;
+  AppTab _selected = AppTab.home;
 
-  List<({Widget screen, NavigationDestination dest})> _buildTabs(
+  void _select(AppTab tab) => setState(() => _selected = tab);
+
+  List<({AppTab tab, Widget screen, NavigationDestination dest})> _buildTabs(
       BuildContext context) {
-    final session = context.watch<AuthService>().session;
-    final dir = context.watch<UserDirectoryService>();
-    final role = session != null ? dir.roleById(session.roleId) : null;
-    bool can(AppPermission p) => role?.has(p) ?? true;
+    final can = context.watchAccess().can;
 
-    final tabs = <({Widget screen, NavigationDestination dest})>[
+    final tabs = <({AppTab tab, Widget screen, NavigationDestination dest})>[
       (
-        screen: DashboardScreen(
-          onSelectTab: (index) => setState(() => _selectedIndex = index),
-        ),
+        tab: AppTab.home,
+        screen: DashboardScreen(onSelectTab: _select),
         dest: const NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
           selectedIcon: Icon(Icons.dashboard),
@@ -116,6 +122,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
         can(AppPermission.allocateBoxes) ||
         can(AppPermission.setBottomPrice)) {
       tabs.add((
+        tab: AppTab.lr,
         screen: const LRScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.receipt_long_outlined),
@@ -124,6 +131,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
         ),
       ));
       tabs.add((
+        tab: AppTab.intake,
         screen: const IntakeScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.anchor_outlined),
@@ -135,6 +143,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
 
     if (can(AppPermission.createSales)) {
       tabs.add((
+        tab: AppTab.billing,
         screen: const SalesScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.point_of_sale_outlined),
@@ -146,6 +155,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
 
     if (can(AppPermission.manageCustomers) || can(AppPermission.viewAccounts)) {
       tabs.add((
+        tab: AppTab.masters,
         screen: const MastersScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.category_outlined),
@@ -154,6 +164,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
         ),
       ));
       tabs.add((
+        tab: AppTab.crates,
         screen: const CratesScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.inventory_outlined),
@@ -162,6 +173,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
         ),
       ));
       tabs.add((
+        tab: AppTab.ledger,
         screen: const LedgerScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.account_balance_wallet_outlined),
@@ -173,6 +185,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
 
     if (can(AppPermission.manageUsers)) {
       tabs.add((
+        tab: AppTab.roles,
         screen: const UsersRolesScreen(),
         dest: const NavigationDestination(
           icon: Icon(Icons.admin_panel_settings_outlined),
@@ -183,8 +196,10 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
     }
 
     tabs.add((
+      tab: AppTab.flow,
       screen: ProcedureChartScreen(
-        onSelectTab: (index) => setState(() => _selectedIndex = index),
+        availableTabs: {...tabs.map((t) => t.tab), AppTab.flow},
+        onSelectTab: _select,
       ),
       dest: const NavigationDestination(
         icon: Icon(Icons.account_tree_outlined),
@@ -200,7 +215,8 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 760;
     final tabs = _buildTabs(context);
-    final safeIndex = _selectedIndex.clamp(0, tabs.length - 1);
+    final found = tabs.indexWhere((t) => t.tab == _selected);
+    final safeIndex = found == -1 ? 0 : found;
 
     return Scaffold(
       appBar: AppBar(
@@ -254,8 +270,7 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
                 if (isWide)
                   NavigationRail(
                     selectedIndex: safeIndex,
-                    onDestinationSelected: (i) =>
-                        setState(() => _selectedIndex = i),
+                    onDestinationSelected: (i) => _select(tabs[i].tab),
                     labelType: NavigationRailLabelType.all,
                     destinations: tabs
                         .map((t) => NavigationRailDestination(
@@ -274,9 +289,10 @@ class _MeenFlowShellState extends State<MeenFlowShell> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
-              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+              labelBehavior:
+                  NavigationDestinationLabelBehavior.onlyShowSelected,
               selectedIndex: safeIndex,
-              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+              onDestinationSelected: (i) => _select(tabs[i].tab),
               destinations: tabs.map((t) => t.dest).toList(),
             ),
     );

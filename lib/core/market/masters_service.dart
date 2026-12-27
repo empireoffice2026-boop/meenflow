@@ -210,68 +210,96 @@ class MastersService extends ChangeNotifier {
           .toList();
     }
 
-    if (_items.isEmpty) {
-      _seedDefaults();
+    // Seed only lists that were never saved. An emptied list stays empty, and
+    // never causes the other masters to be replaced by demo data.
+    final neverSaved = [uRaw, oRaw, supRaw, iRaw, mRaw, sRaw].contains(null);
+    if (neverSaved) {
+      _seedDefaults(
+        units: uRaw == null,
+        origins: oRaw == null,
+        suppliers: supRaw == null,
+        items: iRaw == null,
+        // Sub-customers belong to a main customer, so seed them together.
+        mainCustomers: mRaw == null,
+        subCustomers: sRaw == null && mRaw == null,
+      );
       await _persist();
     }
     notifyListeners();
   }
 
-  void _seedDefaults() {
-    _origins = ['Goa', 'Ernakulam', 'Mangalore', 'Kozhikode'];
-    _suppliers = const [
-      SupplierMaster(
-        id: 'sup-1',
-        name: 'Goa Marine Suppliers',
-        phone: '9822011122',
-        originLocation: 'Goa',
-        isCommission: true,
-        defaultCommissionPercent: 6.0,
-      ),
-      SupplierMaster(
-        id: 'sup-2',
-        name: 'Cochin Harbor Agents',
-        phone: '9847055566',
-        originLocation: 'Ernakulam',
-        isCommission: false,
-        defaultCommissionPercent: 0.0,
-      ),
-    ];
-    _units = const [
-      UnitMaster(id: 'u-1', name: 'Box (25 kg)', kgEquivalent: 25),
-      UnitMaster(id: 'u-2', name: 'Box (50 kg)', kgEquivalent: 50),
-      UnitMaster(id: 'u-3', name: 'Crate (20 kg)', kgEquivalent: 20),
-      UnitMaster(id: 'u-4', name: 'Kg', kgEquivalent: 1),
-    ];
-    _items = const [
-      FishItemMaster(
-          id: 'item-1',
-          name: 'King Fish (Neymeen)',
-          defaultKgPerBox: 25,
-          defaultBottomPrice: 560),
-      FishItemMaster(
-          id: 'item-2',
-          name: 'Indian Mackerel (Ayila)',
-          defaultKgPerBox: 20,
-          defaultBottomPrice: 210),
-      FishItemMaster(
-          id: 'item-3',
-          name: 'Tiger Prawns',
-          defaultKgPerBox: 15,
-          defaultBottomPrice: 760),
-    ];
-    _mainCustomers = const [
-      MainCustomerMaster(
-          id: 'mc-1', name: 'Metro Fish Traders', phone: '9847011122'),
-      MainCustomerMaster(
-          id: 'mc-2', name: 'Calicut Sea Foods', phone: '9847033344'),
-    ];
-    _subCustomers = const [
-      SubCustomerMaster(
-          id: 'sc-1', mainCustomerId: 'mc-1', name: 'Metro Branch 1'),
-      SubCustomerMaster(
-          id: 'sc-2', mainCustomerId: 'mc-1', name: 'Metro Retailer A'),
-    ];
+  void _seedDefaults({
+    required bool units,
+    required bool origins,
+    required bool suppliers,
+    required bool items,
+    required bool mainCustomers,
+    required bool subCustomers,
+  }) {
+    if (origins) _origins = ['Goa', 'Ernakulam', 'Mangalore', 'Kozhikode'];
+    if (suppliers) {
+      _suppliers = [
+        const SupplierMaster(
+          id: 'sup-1',
+          name: 'Goa Marine Suppliers',
+          phone: '9822011122',
+          originLocation: 'Goa',
+          isCommission: true,
+          defaultCommissionPercent: 6.0,
+        ),
+        const SupplierMaster(
+          id: 'sup-2',
+          name: 'Cochin Harbor Agents',
+          phone: '9847055566',
+          originLocation: 'Ernakulam',
+          isCommission: false,
+          defaultCommissionPercent: 0.0,
+        ),
+      ];
+    }
+    if (units) {
+      _units = [
+        const UnitMaster(id: 'u-1', name: 'Box (25 kg)', kgEquivalent: 25),
+        const UnitMaster(id: 'u-2', name: 'Box (50 kg)', kgEquivalent: 50),
+        const UnitMaster(id: 'u-3', name: 'Crate (20 kg)', kgEquivalent: 20),
+        const UnitMaster(id: 'u-4', name: 'Kg', kgEquivalent: 1),
+      ];
+    }
+    if (items) {
+      _items = [
+        const FishItemMaster(
+            id: 'item-1',
+            name: 'King Fish (Neymeen)',
+            defaultKgPerBox: 25,
+            defaultBottomPrice: 560),
+        const FishItemMaster(
+            id: 'item-2',
+            name: 'Indian Mackerel (Ayila)',
+            defaultKgPerBox: 20,
+            defaultBottomPrice: 210),
+        const FishItemMaster(
+            id: 'item-3',
+            name: 'Tiger Prawns',
+            defaultKgPerBox: 15,
+            defaultBottomPrice: 760),
+      ];
+    }
+    if (mainCustomers) {
+      _mainCustomers = [
+        const MainCustomerMaster(
+            id: 'mc-1', name: 'Metro Fish Traders', phone: '9847011122'),
+        const MainCustomerMaster(
+            id: 'mc-2', name: 'Calicut Sea Foods', phone: '9847033344'),
+      ];
+    }
+    if (subCustomers) {
+      _subCustomers = [
+        const SubCustomerMaster(
+            id: 'sc-1', mainCustomerId: 'mc-1', name: 'Metro Branch 1'),
+        const SubCustomerMaster(
+            id: 'sc-2', mainCustomerId: 'mc-1', name: 'Metro Retailer A'),
+      ];
+    }
   }
 
   Future<void> _persist() async {
@@ -285,13 +313,35 @@ class MastersService extends ChangeNotifier {
         _itemsKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
     await prefs.setString(_mainCustKey,
         jsonEncode(_mainCustomers.map((e) => e.toJson()).toList()));
-    await prefs.setString(_subCustKey,
-        jsonEncode(_subCustomers.map((e) => e.toJson()).toList()));
+    await prefs.setString(
+        _subCustKey, jsonEncode(_subCustomers.map((e) => e.toJson()).toList()));
+  }
+
+  bool _hasOrigin(String name) =>
+      _origins.any((o) => o.toLowerCase() == name.toLowerCase());
+
+  /// Phone for a bill's customer label ("Main → Sub"): the sub-customer's own
+  /// number if there is one, otherwise the main customer's.
+  String? phoneForCustomer(String label) {
+    String norm(String v) => v.trim().toLowerCase();
+    final parts = label.split(' → ');
+    final main = _mainCustomers
+        .where((m) => norm(m.name) == norm(parts.first))
+        .firstOrNull;
+    if (main == null) return null;
+    if (parts.length > 1) {
+      final sub = _subCustomers
+          .where((s) =>
+              s.mainCustomerId == main.id && norm(s.name) == norm(parts[1]))
+          .firstOrNull;
+      if (sub != null && sub.phone.isNotEmpty) return sub.phone;
+    }
+    return main.phone.isEmpty ? null : main.phone;
   }
 
   Future<void> addOrigin(String name) async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty || _origins.contains(trimmed)) return;
+    if (trimmed.isEmpty || _hasOrigin(trimmed)) return;
     _origins.add(trimmed);
     await _persist();
     notifyListeners();
@@ -302,6 +352,10 @@ class MastersService extends ChangeNotifier {
     if (trimmed.isEmpty) return;
     final idx = _origins.indexOf(oldName);
     if (idx == -1) return;
+    final isRecase = trimmed.toLowerCase() == oldName.toLowerCase();
+    if (!isRecase && _hasOrigin(trimmed)) {
+      throw StateError('Origin "$trimmed" already exists.');
+    }
     _origins[idx] = trimmed;
     await _persist();
     notifyListeners();

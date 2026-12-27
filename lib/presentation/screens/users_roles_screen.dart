@@ -52,15 +52,28 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
     final roleId = _selectedRoleId ?? dir.roles.first.id;
     if (_userNameCtrl.text.trim().isEmpty ||
         !_userEmailCtrl.text.contains('@') ||
-        _userPassCtrl.text.length < 4) {
+        _userPassCtrl.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content:
+                Text('Enter name, valid email & password (min 4 characters)')),
+      );
       return;
     }
-    await dir.addUser(
-      name: _userNameCtrl.text,
-      email: _userEmailCtrl.text,
-      password: _userPassCtrl.text,
-      roleId: roleId,
-    );
+    try {
+      await dir.addUser(
+        name: _userNameCtrl.text,
+        email: _userEmailCtrl.text,
+        password: _userPassCtrl.text,
+        roleId: roleId,
+      );
+    } on StateError catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+      );
+      return;
+    }
     if (!mounted) return;
     _userNameCtrl.clear();
     _userEmailCtrl.clear();
@@ -228,8 +241,8 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                         child: TextField(
                           controller: _userPassCtrl,
                           obscureText: true,
-                          decoration: const InputDecoration(
-                              labelText: 'Password'),
+                          decoration:
+                              const InputDecoration(labelText: 'Password'),
                         ),
                       ),
                     ],
@@ -259,7 +272,8 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                 subtitle: Text('${u.email} • ${role?.name ?? 'Role'}'),
                 trailing: Text(
                   '${role?.permissions.length ?? 0} perms',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.deepTeal),
+                  style:
+                      const TextStyle(fontSize: 12, color: AppTheme.deepTeal),
                 ),
               ),
             );

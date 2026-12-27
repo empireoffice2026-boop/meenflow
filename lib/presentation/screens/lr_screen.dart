@@ -30,6 +30,8 @@ class _LRScreenState extends State<LRScreen> {
   SettlementType _settlement = SettlementType.commission;
   final List<ConsignmentFishItem> _pendingItems = [];
   DateTime _lrDate = DateTime.now();
+  String? _selectedSupplierId;
+  bool _saving = false;
 
   String _nextLrNumber(List<VehicleConsignment> existing) {
     int maxNum = 1000;
@@ -59,11 +61,8 @@ class _LRScreenState extends State<LRScreen> {
   }
 
   String _supplierCode(String name) {
-    final words = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
+    final words =
+        name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return 'SUP';
     if (words.length == 1) {
       return words.first
@@ -79,15 +78,22 @@ class _LRScreenState extends State<LRScreen> {
     final weight = double.tryParse(_weightCtrl.text.trim());
     final cost = double.tryParse(_costCtrl.text.trim()) ?? 0;
     final bottom = double.tryParse(_bottomPriceCtrl.text.trim()) ?? 0;
-    if (speciesBase.isEmpty || boxes == null || weight == null) {
+    if (speciesBase.isEmpty ||
+        boxes == null ||
+        boxes <= 0 ||
+        weight == null ||
+        !weight.isFinite ||
+        weight <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select Fish Item, Boxes & Weight')),
       );
       return;
     }
     final supCode = _supplierCode(_supplierCtrl.text);
-    final lrTag =
-        _lrCtrl.text.trim().isNotEmpty ? ' [LR ${_lrCtrl.text.trim()}]' : '';
+    final lrNo = _lrCtrl.text.trim();
+    final lrTag = lrNo.isEmpty
+        ? ''
+        : (lrNo.toUpperCase().startsWith('LR') ? ' [$lrNo]' : ' [LR $lrNo]');
     final batchName =
         '$supCode $speciesBase ${weight.toStringAsFixed(0)}kg$lrTag';
     setState(() {
@@ -106,11 +112,34 @@ class _LRScreenState extends State<LRScreen> {
   }
 
   Future<void> _saveLR() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _writeLR();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _writeLR() async {
     if (_lrCtrl.text.trim().isEmpty ||
         _vehicleCtrl.text.trim().isEmpty ||
-        _supplierCtrl.text.trim().isEmpty) {
+        _supplierCtrl.text.trim().isEmpty ||
+        _originCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter LR No., Vehicle No. & Supplier')),
+        const SnackBar(
+            content: Text('Enter LR No., Vehicle No., Supplier & Origin')),
+      );
+      return;
+    }
+    final market = context.read<MarketOperationsService>();
+    final lrNo = _lrCtrl.text.trim();
+    if (market.consignments
+        .any((c) => c.lrNumber.toLowerCase() == lrNo.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('$lrNo is already used. Enter another LR No.'),
+            backgroundColor: Colors.red),
       );
       return;
     }
@@ -118,17 +147,24 @@ class _LRScreenState extends State<LRScreen> {
       _addItem();
       if (_pendingItems.isEmpty) return;
     }
-    await context.read<MarketOperationsService>().acceptVehicle(
-          lrNumber: _lrCtrl.text,
-          vehicleNumber: _vehicleCtrl.text,
-          originLocation: _originCtrl.text,
-          supplierName: _supplierCtrl.text,
-          settlementType: _settlement,
-          commissionPercent: double.tryParse(_commissionCtrl.text.trim()) ?? 0,
-          items: List.of(_pendingItems),
-        );
+    final now = DateTime.now();
+    await market.acceptVehicle(
+      acceptedAt: DateTime(_lrDate.year, _lrDate.month, _lrDate.day, now.hour,
+          now.minute, now.second),
+      lrNumber: _lrCtrl.text,
+      vehicleNumber: _vehicleCtrl.text,
+      originLocation: _originCtrl.text,
+      supplierName: _supplierCtrl.text,
+      settlementType: _settlement,
+      commissionPercent: double.tryParse(_commissionCtrl.text.trim()) ?? 0,
+      items: List.of(_pendingItems),
+    );
     if (!mounted) return;
-    setState(() => _pendingItems.clear());
+    setState(() {
+      _pendingItems.clear();
+      _selectedSupplierId = null;
+      _lrDate = DateTime.now();
+    });
     _lrCtrl.clear();
     _vehicleCtrl.clear();
     _originCtrl.clear();
@@ -215,6 +251,7 @@ class _LRScreenState extends State<LRScreen> {
                           if (masters.suppliers.isNotEmpty) ...[
                             DropdownButtonFormField<String>(
                               isExpanded: true,
+                              value: _selectedSupplierId,
                               decoration: const InputDecoration(
                                   labelText: 'Supplier * (Required)'),
                               items: masters.suppliers
@@ -230,6 +267,7 @@ class _LRScreenState extends State<LRScreen> {
                                     .firstOrNull;
                                 if (sup != null) {
                                   setState(() {
+                                    _selectedSupplierId = sup.id;
                                     _supplierCtrl.text = sup.name;
                                     _originCtrl.text = sup.originLocation;
                                     _settlement = sup.isCommission
@@ -264,13 +302,18 @@ class _LRScreenState extends State<LRScreen> {
                                 child: masters.origins.isNotEmpty
                                     ? DropdownButtonFormField<String>(
                                         isExpanded: true,
-                                        value: masters.origins
-                                                .contains(_originCtrl.text)
-                                            ? _originCtrl.text
-                                            : masters.origins.first,
+                                        value: _originCtrl.text.isEmpty
+                                            ? null
+                                            : _originCtrl.text,
                                         decoration: const InputDecoration(
                                             labelText: 'Origin'),
-                                        items: masters.origins
+                                        // Include a supplier's origin even if
+                                        // it is not in the Origins master.
+                                        items: {
+                                          ...masters.origins,
+                                          if (_originCtrl.text.isNotEmpty)
+                                            _originCtrl.text,
+                                        }
                                             .map((o) => DropdownMenuItem(
                                                 value: o, child: Text(o)))
                                             .toList(),

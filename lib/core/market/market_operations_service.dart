@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/entities/sale_invoice.dart';
 import '../../domain/entities/vehicle_consignment.dart';
 
 class MarketOperationsService extends ChangeNotifier {
@@ -127,8 +128,8 @@ class MarketOperationsService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_consignmentsKey,
         jsonEncode(_consignments.map((e) => e.toJson()).toList()));
-    await prefs.setString(
-        _allocationsKey, jsonEncode(_allocations.map((e) => e.toJson()).toList()));
+    await prefs.setString(_allocationsKey,
+        jsonEncode(_allocations.map((e) => e.toJson()).toList()));
   }
 
   Future<void> acceptVehicle({
@@ -139,6 +140,7 @@ class MarketOperationsService extends ChangeNotifier {
     required SettlementType settlementType,
     required double commissionPercent,
     required List<ConsignmentFishItem> items,
+    DateTime? acceptedAt,
   }) async {
     final consignment = VehicleConsignment(
       id: _uuid.v4(),
@@ -149,12 +151,13 @@ class MarketOperationsService extends ChangeNotifier {
       settlementType: settlementType,
       commissionPercent:
           settlementType == SettlementType.commission ? commissionPercent : 0,
-      acceptedAt: DateTime.now(),
+      acceptedAt: acceptedAt ?? DateTime.now(),
       items: items
           .map((i) => ConsignmentFishItem(
                 id: _uuid.v4(),
                 species: i.species,
                 totalBoxes: i.totalBoxes,
+                kgPerBox: i.kgPerBox,
                 weightKg: i.weightKg,
                 costPerKg: i.costPerKg,
                 bottomPricePerKg: i.bottomPricePerKg,
@@ -241,8 +244,7 @@ class MarketOperationsService extends ChangeNotifier {
     final unsold = alloc.availableBoxes;
     if (unsold <= 0) return;
 
-    final cIndex =
-        _consignments.indexWhere((c) => c.id == alloc.consignmentId);
+    final cIndex = _consignments.indexWhere((c) => c.id == alloc.consignmentId);
     if (cIndex != -1) {
       final c = _consignments[cIndex];
       final updatedItems = c.items.map((i) {
@@ -256,7 +258,12 @@ class MarketOperationsService extends ChangeNotifier {
       _consignments[cIndex] = c.copyWith(items: updatedItems);
     }
 
-    _allocations.removeAt(aIndex);
+    // Keep the sold part so LR reports still show what was sold.
+    if (alloc.soldBoxes > 0) {
+      _allocations[aIndex] = alloc.copyWith(allocatedBoxes: alloc.soldBoxes);
+    } else {
+      _allocations.removeAt(aIndex);
+    }
     await _persist();
     notifyListeners();
   }
@@ -267,9 +274,41 @@ class MarketOperationsService extends ChangeNotifier {
     final aIndex = _allocations.indexWhere((a) => a.id == allocationId);
     if (aIndex == -1) return;
     final alloc = _allocations[aIndex];
-    final newSold = (alloc.soldBoxes + boxesSold).clamp(0, alloc.allocatedBoxes);
-    _allocations[aIndex] = alloc.copyWith(soldBoxes: newSold);
+    if (boxesSold > alloc.availableBoxes) {
+      throw StateError('Only ${alloc.availableBoxes} boxes available.');
+    }
+    _allocations[aIndex] =
+        alloc.copyWith(soldBoxes: alloc.soldBoxes + boxesSold);
     await _persist();
     notifyListeners();
+  }
+
+  /// Earnings from bills that can be traced to a consignment item.
+  ///
+  /// Commission consignments earn their commission %. Cash consignments earn
+  /// the sale value minus cost. Bills with no known cost are only counted in
+  /// [untracedBills], never guessed.
+  ({double commission, double margin, int untracedBills}) earnings(
+      Iterable<SaleInvoice> invoices) {
+    final byItem = {
+      for (final c in _consignments)
+        for (final i in c.items) i.id: (consignment: c, item: i),
+    };
+    var commission = 0.0;
+    var margin = 0.0;
+    var untraced = 0;
+    for (final inv in invoices) {
+      final src = byItem[inv.lotId];
+      if (src == null) {
+        untraced++;
+      } else if (src.consignment.settlementType == SettlementType.commission) {
+        commission += inv.totalAmount * src.consignment.commissionPercent / 100;
+      } else if (src.item.costPerKg > 0) {
+        margin += inv.totalAmount - inv.weightKg * src.item.costPerKg;
+      } else {
+        untraced++;
+      }
+    }
+    return (commission: commission, margin: margin, untracedBills: untraced);
   }
 }

@@ -2,42 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/auth/current_access.dart';
 import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/local/local_wholesale_repository.dart';
+import '../../domain/entities/role_user.dart';
 import '../../domain/entities/vehicle_consignment.dart';
+import '../app_tab.dart';
 
 class DashboardScreen extends StatelessWidget {
-  final ValueChanged<int>? onSelectTab;
+  final ValueChanged<AppTab>? onSelectTab;
   const DashboardScreen({super.key, this.onSelectTab});
 
   @override
   Widget build(BuildContext context) {
     final repo = context.watch<LocalWholesaleRepository>();
     final market = context.watch<MarketOperationsService>();
+    final access = context.watchAccess();
+    final canIntake = access.can(AppPermission.acceptVehicles);
+    final canBill = access.can(AppPermission.createSales);
+    final canOpenIntake = canIntake ||
+        access.can(AppPermission.allocateBoxes) ||
+        access.can(AppPermission.setBottomPrice);
+    final canOpenLedger = access.can(AppPermission.manageCustomers) ||
+        access.can(AppPermission.viewAccounts);
+    VoidCallback? open(AppTab tab, bool allowed) =>
+        onSelectTab != null && allowed ? () => onSelectTab!(tab) : null;
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
 
-    final totalBoxes = market.consignments.fold<int>(
-        0,
-        (sum, c) =>
-            sum + c.items.fold<int>(0, (s, i) => s + i.remainingBoxes));
+    final totalBoxes = market.consignments.fold<int>(0,
+        (sum, c) => sum + c.items.fold<int>(0, (s, i) => s + i.remainingBoxes));
     final totalSales =
         repo.invoices.fold<double>(0, (sum, inv) => sum + inv.totalAmount);
-    final totalCollected =
-        repo.invoices.fold<double>(0, (sum, inv) => sum + inv.paidAmount);
-    final totalCreditDue =
-        repo.invoices.fold<double>(0, (sum, inv) => sum + inv.balanceDue);
-
-    final commissionConsignments = market.consignments
-        .where((c) => c.settlementType == SettlementType.commission)
-        .toList();
-    final avgCommissionPct = commissionConsignments.isEmpty
-        ? 0.0
-        : commissionConsignments.fold<double>(
-                0, (s, c) => s + c.commissionPercent) /
-            commissionConsignments.length;
-    final estimatedCommission = totalSales * (avgCommissionPct / 100);
-    final estimatedProfit = totalSales * 0.12;
+    final totalCollected = repo.invoices
+            .fold<double>(0, (sum, inv) => sum + inv.paidAmount) +
+        repo.ledgerEntries.fold<double>(0, (sum, e) => sum + e.creditAmount);
+    // From the ledger, so payments received later reduce what is due.
+    final totalCreditDue = repo.customerBalances.values
+        .where((b) => b > 0)
+        .fold<double>(0, (sum, b) => sum + b);
+    final earnings = market.earnings(repo.invoices);
 
     final Map<String, double> salesByItem = {};
     final Map<String, double> salesByCustomer = {};
@@ -92,30 +96,32 @@ class DashboardScreen extends StatelessWidget {
                       fontSize: 13,
                     ),
                   ),
-                  if (onSelectTab != null) ...[
+                  if (onSelectTab != null && (canIntake || canBill)) ...[
                     const SizedBox(height: 14),
                     Wrap(
                       spacing: 10,
                       runSpacing: 8,
                       children: [
-                        ElevatedButton.icon(
-                          onPressed: () => onSelectTab!(1),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppTheme.deepTeal,
+                        if (canIntake)
+                          ElevatedButton.icon(
+                            onPressed: () => onSelectTab!(AppTab.intake),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppTheme.deepTeal,
+                            ),
+                            icon: const Icon(Icons.local_shipping, size: 18),
+                            label: const Text('Accept Vehicle'),
                           ),
-                          icon: const Icon(Icons.local_shipping, size: 18),
-                          label: const Text('Accept Vehicle'),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () => onSelectTab!(2),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.coralOrange,
-                            foregroundColor: Colors.white,
+                        if (canBill)
+                          ElevatedButton.icon(
+                            onPressed: () => onSelectTab!(AppTab.billing),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.coralOrange,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.point_of_sale, size: 18),
+                            label: const Text('New Bill'),
                           ),
-                          icon: const Icon(Icons.point_of_sale, size: 18),
-                          label: const Text('New Bill'),
-                        ),
                       ],
                     ),
                   ],
@@ -130,13 +136,15 @@ class DashboardScreen extends StatelessWidget {
                 final crossAxisCount = constraints.maxWidth > 950
                     ? 4
                     : (constraints.maxWidth > 550 ? 2 : 1);
-                return GridView.count(
-                  crossAxisCount: crossAxisCount,
+                return GridView(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    mainAxisExtent: 136,
+                  ),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: crossAxisCount == 1 ? 3.1 : 1.85,
                   children: [
                     _KpiCard(
                       title: 'Unallocated Boxes',
@@ -145,7 +153,7 @@ class DashboardScreen extends StatelessWidget {
                           '${market.consignments.length} vehicles accepted',
                       icon: Icons.inventory_2_rounded,
                       color: AppTheme.deepTeal,
-                      onTap: onSelectTab != null ? () => onSelectTab!(1) : null,
+                      onTap: open(AppTab.intake, canOpenIntake),
                     ),
                     _KpiCard(
                       title: 'Total Sales',
@@ -153,7 +161,7 @@ class DashboardScreen extends StatelessWidget {
                       subtitle: 'Collected: ${currency.format(totalCollected)}',
                       icon: Icons.payments_rounded,
                       color: Colors.green.shade700,
-                      onTap: onSelectTab != null ? () => onSelectTab!(2) : null,
+                      onTap: open(AppTab.billing, canBill),
                     ),
                     _KpiCard(
                       title: 'Pending Receivables',
@@ -161,17 +169,20 @@ class DashboardScreen extends StatelessWidget {
                       subtitle: 'Main & Sub-Customer dues',
                       icon: Icons.account_balance_wallet_rounded,
                       color: AppTheme.coralOrange,
-                      onTap: onSelectTab != null ? () => onSelectTab!(4) : null,
+                      onTap: open(AppTab.ledger, canOpenLedger),
                     ),
-                    _KpiCard(
-                      title: 'Profit & Commission',
-                      value: currency.format(estimatedProfit),
-                      subtitle:
-                          'Commission: ${currency.format(estimatedCommission)}',
-                      icon: Icons.trending_up_rounded,
-                      color: Colors.indigo.shade600,
-                      onTap: onSelectTab != null ? () => onSelectTab!(4) : null,
-                    ),
+                    if (access.can(AppPermission.viewAccounts))
+                      _KpiCard(
+                        title: 'Profit & Commission',
+                        value: currency
+                            .format(earnings.commission + earnings.margin),
+                        subtitle: earnings.untracedBills > 0
+                            ? '${earnings.untracedBills} bills have no cost, not counted'
+                            : 'Commission: ${currency.format(earnings.commission)}',
+                        icon: Icons.trending_up_rounded,
+                        color: Colors.indigo.shade600,
+                        onTap: open(AppTab.ledger, canOpenLedger),
+                      ),
                   ],
                 );
               },
@@ -272,8 +283,7 @@ class DashboardScreen extends StatelessWidget {
                       Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor:
-                                AppTheme.deepTeal.withOpacity(0.1),
+                            backgroundColor: AppTheme.deepTeal.withOpacity(0.1),
                             child: const Icon(Icons.person,
                                 color: AppTheme.deepTeal),
                           ),
@@ -310,10 +320,10 @@ class DashboardScreen extends StatelessWidget {
                               color: AppTheme.deepTeal,
                             ),
                           ),
-                          if (a.availableBoxes > 0)
+                          if (a.availableBoxes > 0 &&
+                              access.canUseAllocation(a))
                             OutlinedButton(
-                              onPressed: () =>
-                                  market.returnUnsoldBoxes(a.id),
+                              onPressed: () => market.returnUnsoldBoxes(a.id),
                               child: const Text('Return Unsold'),
                             ),
                         ],
@@ -420,47 +430,50 @@ class _KpiCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: color, size: 20),
                   ),
-                  child: Icon(icon, color: color, size: 20),
-                ),
-              ],
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: color,
+                ],
               ),
-            ),
-            Text(
-              subtitle,
-              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );

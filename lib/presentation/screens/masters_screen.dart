@@ -55,8 +55,8 @@ class _MastersScreenState extends State<MastersScreen> {
   @override
   Widget build(BuildContext context) {
     final masters = context.watch<MastersService>();
-    if (_selectedMainId == null && masters.mainCustomers.isNotEmpty) {
-      _selectedMainId = masters.mainCustomers.first.id;
+    if (!masters.mainCustomers.any((c) => c.id == _selectedMainId)) {
+      _selectedMainId = masters.mainCustomers.firstOrNull?.id;
     }
 
     return DefaultTabController(
@@ -176,12 +176,11 @@ class _MastersScreenState extends State<MastersScreen> {
                                       final repo = context
                                           .read<LocalWholesaleRepository>();
                                       final nameLower = i.name.toLowerCase();
-                                      final hasConsignmentTx = market
-                                          .consignments
-                                          .any((c) => c.items.any((item) => item
-                                              .species
-                                              .toLowerCase()
-                                              .contains(nameLower)));
+                                      final hasConsignmentTx =
+                                          market.consignments.any((c) => c.items
+                                              .any((item) => item.species
+                                                  .toLowerCase()
+                                                  .contains(nameLower)));
                                       final hasInvoiceTx = repo.invoices.any(
                                           (inv) => inv.species
                                               .toLowerCase()
@@ -259,8 +258,8 @@ class _MastersScreenState extends State<MastersScreen> {
                                       contentPadding: EdgeInsets.zero,
                                       title: const Text('Commission'),
                                       value: _supIsCommission,
-                                      onChanged: (v) => setState(
-                                          () => _supIsCommission = v),
+                                      onChanged: (v) =>
+                                          setState(() => _supIsCommission = v),
                                     ),
                                   ),
                                   if (_supIsCommission) ...[
@@ -323,10 +322,10 @@ class _MastersScreenState extends State<MastersScreen> {
                                     tooltip: 'Edit Supplier',
                                     icon: const Icon(Icons.edit_outlined),
                                     onPressed: () {
-                                      final nCtrl = TextEditingController(
-                                          text: s.name);
-                                      final pCtrl = TextEditingController(
-                                          text: s.phone);
+                                      final nCtrl =
+                                          TextEditingController(text: s.name);
+                                      final pCtrl =
+                                          TextEditingController(text: s.phone);
                                       final oCtrl = TextEditingController(
                                           text: s.originLocation);
                                       showDialog(
@@ -439,8 +438,7 @@ class _MastersScreenState extends State<MastersScreen> {
                                   if (_originNameCtrl.text.trim().isEmpty) {
                                     return;
                                   }
-                                  await masters
-                                      .addOrigin(_originNameCtrl.text);
+                                  await masters.addOrigin(_originNameCtrl.text);
                                   _originNameCtrl.clear();
                                 },
                                 icon: const Icon(Icons.add),
@@ -484,8 +482,18 @@ class _MastersScreenState extends State<MastersScreen> {
                                                 child: const Text('Cancel')),
                                             ElevatedButton(
                                               onPressed: () async {
-                                                await masters.updateOrigin(
-                                                    o, ctrl.text);
+                                                try {
+                                                  await masters.updateOrigin(
+                                                      o, ctrl.text);
+                                                } on StateError catch (e) {
+                                                  if (!ctx.mounted) return;
+                                                  ScaffoldMessenger.of(ctx)
+                                                      .showSnackBar(SnackBar(
+                                                    content: Text(e.message),
+                                                    backgroundColor: Colors.red,
+                                                  ));
+                                                  return;
+                                                }
                                                 if (ctx.mounted) {
                                                   Navigator.pop(ctx);
                                                 }
@@ -584,8 +592,8 @@ class _MastersScreenState extends State<MastersScreen> {
                               title: Text(c.name,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600)),
-                              subtitle: Text(
-                                  c.phone.isEmpty ? 'No phone' : c.phone),
+                              subtitle:
+                                  Text(c.phone.isEmpty ? 'No phone' : c.phone),
                               trailing: Wrap(
                                 spacing: 4,
                                 children: [
@@ -593,10 +601,10 @@ class _MastersScreenState extends State<MastersScreen> {
                                     tooltip: 'Edit Main Customer',
                                     icon: const Icon(Icons.edit_outlined),
                                     onPressed: () {
-                                      final nCtrl = TextEditingController(
-                                          text: c.name);
-                                      final pCtrl = TextEditingController(
-                                          text: c.phone);
+                                      final nCtrl =
+                                          TextEditingController(text: c.name);
+                                      final pCtrl =
+                                          TextEditingController(text: c.phone);
                                       showDialog(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
@@ -626,10 +634,8 @@ class _MastersScreenState extends State<MastersScreen> {
                                             ElevatedButton(
                                               onPressed: () async {
                                                 await masters
-                                                    .updateMainCustomer(
-                                                        c.id,
-                                                        nCtrl.text,
-                                                        pCtrl.text);
+                                                    .updateMainCustomer(c.id,
+                                                        nCtrl.text, pCtrl.text);
                                                 if (ctx.mounted) {
                                                   Navigator.pop(ctx);
                                                 }
@@ -646,8 +652,8 @@ class _MastersScreenState extends State<MastersScreen> {
                                     icon: const Icon(Icons.delete_outline,
                                         color: Colors.red),
                                     onPressed: () async {
-                                      final hasSub = masters.subCustomers.any(
-                                          (s) => s.mainCustomerId == c.id);
+                                      final hasSub = masters.subCustomers
+                                          .any((s) => s.mainCustomerId == c.id);
                                       final hasInv = context
                                           .read<LocalWholesaleRepository>()
                                           .invoices
@@ -695,6 +701,7 @@ class _MastersScreenState extends State<MastersScreen> {
                               const SizedBox(height: 12),
                               if (masters.mainCustomers.isNotEmpty)
                                 DropdownButtonFormField<String>(
+                                  isExpanded: true,
                                   value: _selectedMainId,
                                   decoration: const InputDecoration(
                                       labelText: 'Under Main Customer'),
@@ -741,8 +748,7 @@ class _MastersScreenState extends State<MastersScreen> {
                             title: Text(s.name,
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600)),
-                            subtitle:
-                                Text('Under: ${parent?.name ?? 'Main'}'),
+                            subtitle: Text('Under: ${parent?.name ?? 'Main'}'),
                             trailing: Wrap(
                               spacing: 4,
                               children: [

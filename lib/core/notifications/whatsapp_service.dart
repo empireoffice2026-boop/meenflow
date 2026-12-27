@@ -2,12 +2,21 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Sends formatted WhatsApp messages via wa.me deep links (Web & Android).
 class WhatsAppService {
+  /// wa.me needs a country code; 10-digit numbers are treated as Indian.
+  static String normalizePhone(String? phone) {
+    var digits = (phone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 11 && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    return digits.length == 10 ? '91$digits' : digits;
+  }
+
   static Future<void> sendMessage({
     required String message,
     String? phone,
   }) async {
     final encoded = Uri.encodeComponent(message);
-    final cleanPhone = (phone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    final cleanPhone = normalizePhone(phone);
     final url = cleanPhone.isNotEmpty
         ? 'https://wa.me/$cleanPhone?text=$encoded'
         : 'https://wa.me/?text=$encoded';

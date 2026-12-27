@@ -14,7 +14,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _businessCtrl = TextEditingController(text: 'NKK Fish Comission Agents');
+  late final _businessCtrl =
+      TextEditingController(text: context.read<AuthService>().companyName);
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
@@ -33,16 +34,22 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
     try {
       final dir = context.read<UserDirectoryService>();
-      final email = _emailCtrl.text.trim().toLowerCase();
-      final matchedUser = dir.users.where((u) => u.email.toLowerCase() == email).firstOrNull;
-      final roleId = matchedUser?.roleId ?? 'role-owner';
-      final roleName = dir.roleById(roleId)?.name ?? 'Owner';
+      final user = dir.authenticate(_emailCtrl.text, _passwordCtrl.text);
+      if (user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Wrong email or password.'),
+              backgroundColor: Colors.red),
+        );
+        return;
+      }
       await context.read<AuthService>().signIn(
+            userId: user.id,
             businessName: _businessCtrl.text,
-            email: _emailCtrl.text,
+            email: user.email,
             password: _passwordCtrl.text,
-            role: roleName,
-            roleId: roleId,
+            role: dir.roleById(user.roleId)?.name ?? '',
+            roleId: user.roleId,
           );
     } catch (e) {
       if (!mounted) return;
@@ -57,7 +64,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _demoSignIn() async {
     setState(() => _loading = true);
     await context.read<AuthService>().signIn(
-          businessName: 'NKK Fish Comission Agents',
+          userId: 'user-owner',
+          role: 'Owner / Admin',
+          roleId: 'role-owner',
+          businessName: context.read<AuthService>().companyName,
           email: 'owner@meenflow.app',
           password: 'demo1234',
         );
