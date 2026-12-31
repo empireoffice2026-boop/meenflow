@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/auth/auth_service.dart';
-import '../../core/auth/user_directory_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,8 +13,6 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final _businessCtrl =
-      TextEditingController(text: context.read<AuthService>().companyName);
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
@@ -23,7 +20,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _businessCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -33,45 +29,37 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      final dir = context.read<UserDirectoryService>();
-      final user = dir.authenticate(_emailCtrl.text, _passwordCtrl.text);
-      if (user == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Wrong email or password.'),
-              backgroundColor: Colors.red),
-        );
-        return;
-      }
-      await context.read<AuthService>().signIn(
-            userId: user.id,
-            businessName: _businessCtrl.text,
-            email: user.email,
-            password: _passwordCtrl.text,
-            role: dir.roleById(user.roleId)?.name ?? '',
-            roleId: user.roleId,
-          );
+      await context
+          .read<AuthService>()
+          .signIn(_emailCtrl.text, _passwordCtrl.text);
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
-      );
+      _show(e is StateError ? e.message : 'Could not sign in. Try again.',
+          isError: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _demoSignIn() async {
-    setState(() => _loading = true);
-    await context.read<AuthService>().signIn(
-          userId: 'user-owner',
-          role: 'Owner / Admin',
-          roleId: 'role-owner',
-          businessName: context.read<AuthService>().companyName,
-          email: 'owner@meenflow.app',
-          password: 'demo1234',
-        );
-    if (mounted) setState(() => _loading = false);
+  Future<void> _forgotPassword() async {
+    if (!_emailCtrl.text.contains('@')) {
+      _show('Enter your email first.', isError: true);
+      return;
+    }
+    try {
+      await context.read<AuthService>().sendPasswordReset(_emailCtrl.text);
+      _show('If this email has a login, a reset link is on its way.');
+    } catch (e) {
+      _show(e is StateError ? e.message : 'Could not send the email.',
+          isError: true);
+    }
+  }
+
+  void _show(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(message), backgroundColor: isError ? Colors.red : null),
+    );
   }
 
   @override
@@ -120,16 +108,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 24),
                       TextFormField(
-                        controller: _businessCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Business / Harbor Name',
-                          prefixIcon: Icon(Icons.storefront_outlined),
-                        ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
                         decoration: const InputDecoration(
@@ -155,8 +133,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 setState(() => _obscure = !_obscure),
                           ),
                         ),
-                        validator: (v) => (v == null || v.length < 4)
-                            ? 'Min 4 characters'
+                        validator: (v) => (v == null || v.isEmpty)
+                            ? 'Enter your password'
                             : null,
                       ),
                       const SizedBox(height: 20),
@@ -177,14 +155,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _loading ? null : _demoSignIn,
-                          icon: const Icon(Icons.flash_on,
-                              color: AppTheme.coralOrange),
-                          label: const Text('Quick Demo Sign-In'),
-                        ),
+                      TextButton(
+                        onPressed: _loading ? null : _forgotPassword,
+                        child: const Text('Forgot password?'),
                       ),
                     ],
                   ),

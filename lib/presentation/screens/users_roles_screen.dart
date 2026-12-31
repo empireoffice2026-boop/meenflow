@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/auth/auth_service.dart';
+import '../../core/auth/current_access.dart';
 import '../../core/auth/user_directory_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/role_user.dart';
@@ -22,6 +22,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
   final _userEmailCtrl = TextEditingController();
   final _userPassCtrl = TextEditingController();
   String? _selectedRoleId;
+  bool _creating = false;
 
   @override
   void dispose() {
@@ -49,17 +50,20 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
 
   Future<void> _createUser() async {
     final dir = context.read<UserDirectoryService>();
-    final roleId = _selectedRoleId ?? dir.roles.first.id;
-    if (_userNameCtrl.text.trim().isEmpty ||
+    final roleId = _selectedRoleId;
+    if (_creating) return;
+    if (roleId == null ||
+        _userNameCtrl.text.trim().isEmpty ||
         !_userEmailCtrl.text.contains('@') ||
-        _userPassCtrl.text.trim().length < 4) {
+        _userPassCtrl.text.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
             content:
-                Text('Enter name, valid email & password (min 4 characters)')),
+                Text('Enter name, valid email & password (min 6 characters)')),
       );
       return;
     }
+    setState(() => _creating = true);
     try {
       await dir.addUser(
         name: _userNameCtrl.text,
@@ -67,12 +71,18 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
         password: _userPassCtrl.text,
         roleId: roleId,
       );
-    } on StateError catch (e) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text(e is StateError
+                ? e.message
+                : 'Could not create the user. Check internet and try again.'),
+            backgroundColor: Colors.red),
       );
       return;
+    } finally {
+      if (mounted) setState(() => _creating = false);
     }
     if (!mounted) return;
     _userNameCtrl.clear();
@@ -86,12 +96,18 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
   @override
   Widget build(BuildContext context) {
     final dir = context.watch<UserDirectoryService>();
-    final auth = context.watch<AuthService>();
-    if (_companyCtrl.text.isEmpty && auth.session != null) {
-      _companyCtrl.text = auth.session!.businessName;
-    }
-    if (_selectedRoleId == null && dir.roles.isNotEmpty) {
-      _selectedRoleId = dir.roles.first.id;
+    final access = context.watchAccess();
+    if (_companyCtrl.text.isEmpty) _companyCtrl.text = dir.companyName;
+    final isOwner = access.user?.roleId == AppRole.ownerId;
+    // Nobody can hand out more access than they have. The owner role goes last
+    // so it is never the one picked by default.
+    final assignable = [
+      ...dir.roles.where(
+          (r) => r.id != AppRole.ownerId && r.permissions.every(access.can)),
+      if (isOwner) AppRole.owner,
+    ];
+    if (!assignable.any((r) => r.id == _selectedRoleId)) {
+      _selectedRoleId = assignable.firstOrNull?.id;
     }
 
     return SingleChildScrollView(
@@ -127,8 +143,8 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                   ElevatedButton.icon(
                     onPressed: () async {
                       await context
-                          .read<AuthService>()
-                          .updateBusinessName(_companyCtrl.text);
+                          .read<UserDirectoryService>()
+                          .updateCompanyName(_companyCtrl.text);
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Company name updated')),
@@ -161,7 +177,8 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,
-                    children: AppPermission.values.map((perm) {
+                    children:
+                        AppPermission.values.where(access.can).map((perm) {
                       final selected = _selectedPermissions.contains(perm);
                       return FilterChip(
                         label: Text(perm.label,
@@ -180,6 +197,14 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                     }).toList(),
                   ),
                   const SizedBox(height: 12),
+                  if (isOwner && dir.hasOnlyOwnerRole) ...[
+                    OutlinedButton.icon(
+                      onPressed: dir.addStandardRoles,
+                      icon: const Icon(Icons.playlist_add),
+                      label: const Text('Add Standard Roles'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   ElevatedButton.icon(
                     onPressed: _createRole,
                     icon: const Icon(Icons.security),
@@ -213,9 +238,11 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           isExpanded: true,
+                          // New key, or the old choice sticks when roles load.
+                          key: ValueKey(assignable.map((r) => r.id).join()),
                           value: _selectedRoleId,
                           decoration: const InputDecoration(labelText: 'Role'),
-                          items: dir.roles
+                          items: assignable
                               .map((r) => DropdownMenuItem(
                                     value: r.id,
                                     child: Text(r.name),
@@ -249,7 +276,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
-                    onPressed: _createUser,
+                    onPressed: _creating ? null : _createUser,
                     icon: const Icon(Icons.person_add),
                     label: const Text('Create User'),
                   ),
@@ -258,7 +285,7 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Active Users (${dir.users.length})',
+          Text('Users (${dir.users.length})',
               style:
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
@@ -268,13 +295,16 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.person)),
-                title: Text(u.name),
-                subtitle: Text('${u.email} • ${role?.name ?? 'Role'}'),
-                trailing: Text(
-                  '${role?.permissions.length ?? 0} perms',
-                  style:
-                      const TextStyle(fontSize: 12, color: AppTheme.deepTeal),
-                ),
+                title: Text(u.isActive ? u.name : '${u.name} (disabled)'),
+                subtitle: Text(
+                    '${u.email} • ${role?.name ?? 'Role'} • Bills MF-${u.billCode}-'),
+                trailing: u.id == access.user?.id ||
+                        !assignable.any((r) => r.id == u.roleId)
+                    ? null
+                    : TextButton(
+                        onPressed: () => dir.setActive(u.id, !u.isActive),
+                        child: Text(u.isActive ? 'Disable' : 'Enable'),
+                      ),
               ),
             );
           }),

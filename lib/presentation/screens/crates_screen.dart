@@ -29,8 +29,8 @@ class _CratesScreenState extends State<CratesScreen> {
         title: Text('Dispatch ${crate.crateNumber}'),
         content: TextField(
           controller: assignCtrl,
-          decoration: const InputDecoration(
-              labelText: 'Salesperson / Customer Name'),
+          decoration:
+              const InputDecoration(labelText: 'Salesperson / Customer Name'),
         ),
         actions: [
           TextButton(
@@ -121,7 +121,14 @@ class _CratesScreenState extends State<CratesScreen> {
                       onPressed: () async {
                         final count =
                             int.tryParse(_crateCountCtrl.text.trim()) ?? 0;
-                        if (count <= 0) return;
+                        if (count <= 0 || count > CrateService.maxBatch) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text(
+                                    'Enter 1 to ${CrateService.maxBatch} crates')),
+                          );
+                          return;
+                        }
                         await crateSvc.addCratesBatch(count);
                         _crateCountCtrl.clear();
                       },
@@ -144,7 +151,9 @@ class _CratesScreenState extends State<CratesScreen> {
                         : AppTheme.coralOrange.withOpacity(0.12),
                     child: Icon(
                       Icons.inventory,
-                      color: isAvail ? Colors.green.shade700 : AppTheme.coralOrange,
+                      color: isAvail
+                          ? Colors.green.shade700
+                          : AppTheme.coralOrange,
                     ),
                   ),
                   title: Text(c.crateNumber,

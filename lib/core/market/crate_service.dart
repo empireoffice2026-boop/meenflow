@@ -1,7 +1,5 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+import '../cloud/cloud_backend.dart';
+import '../cloud/cloud_service.dart';
 
 enum CrateStatus { available, dispatched }
 
@@ -50,91 +48,66 @@ class NumberedCrate {
       );
 }
 
-class CrateService extends ChangeNotifier {
-  static const _cratesKey = 'meenflow_numbered_crates_v1';
-  final Uuid _uuid = const Uuid();
+class CrateService extends CloudService {
+  static const _col = 'crates';
+  static const maxBatch = 400; // The database accepts 500 changes at once.
 
   List<NumberedCrate> _crates = [];
+
+  CrateService(super.queue);
+
+  /// Highest number first.
   List<NumberedCrate> get crates => List.unmodifiable(_crates);
 
-  Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_cratesKey);
-    if (raw != null) {
-      _crates = (jsonDecode(raw) as List)
-          .map((e) => NumberedCrate.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    if (_crates.isEmpty) {
-      final now = DateTime.now();
-      _crates = [
-        NumberedCrate(id: 'c-101', crateNumber: 'CR-101', updatedAt: now),
-        NumberedCrate(id: 'c-102', crateNumber: 'CR-102', updatedAt: now),
-        NumberedCrate(
-          id: 'c-103',
-          crateNumber: 'CR-103',
-          status: CrateStatus.dispatched,
-          assignedTo: 'Rashid (Sales) → Metro Fish Traders',
-          updatedAt: now,
-        ),
-      ];
-      await _persist();
-    }
-    notifyListeners();
-  }
+  static int _numberOf(NumberedCrate c) =>
+      int.tryParse(
+          RegExp(r'CR-(\d+)').firstMatch(c.crateNumber)?.group(1) ?? '') ??
+      0;
 
-  Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _cratesKey, jsonEncode(_crates.map((e) => e.toJson()).toList()));
-  }
+  @override
+  void startWatching() => watchList(
+      _col,
+      (records) => _crates = records.map(NumberedCrate.fromJson).toList()
+        ..sort((a, b) => _numberOf(b).compareTo(_numberOf(a))));
+
+  @override
+  void clear() => _crates = [];
+
+  // The crate number is the id, so two phones cannot create the same crate
+  // twice.
+  RecordWrite _write(NumberedCrate c) =>
+      RecordWrite.set(_col, c.id, c.toJson()..remove('id'));
 
   Future<void> addCratesBatch(int count) async {
     if (count <= 0) return;
-    int maxNum = 100;
-    for (final c in _crates) {
-      final match = RegExp(r'CR-(\d+)').firstMatch(c.crateNumber);
-      if (match != null) {
-        final numVal = int.tryParse(match.group(1) ?? '') ?? 0;
-        if (numVal > maxNum) maxNum = numVal;
-      }
+    if (count > maxBatch) {
+      throw StateError('Add at most $maxBatch crates at a time.');
     }
+    final last = _crates.isEmpty ? 0 : _numberOf(_crates.first);
+    final start = last < 100 ? 100 : last;
     final now = DateTime.now();
-    for (int i = 1; i <= count; i++) {
-      _crates.insert(
-        0,
-        NumberedCrate(
-          id: _uuid.v4(),
-          crateNumber: 'CR-${maxNum + i}',
+    queue.submitSimple([
+      for (var i = 1; i <= count; i++)
+        _write(NumberedCrate(
+          id: 'CR-${start + i}',
+          crateNumber: 'CR-${start + i}',
           updatedAt: now,
-        ),
-      );
-    }
-    await _persist();
-    notifyListeners();
+        )),
+    ]);
   }
 
-  Future<void> dispatchCrate(String crateId, String assignedTo) async {
-    final idx = _crates.indexWhere((c) => c.id == crateId);
-    if (idx == -1) return;
-    _crates[idx] = _crates[idx].copyWith(
-      status: CrateStatus.dispatched,
-      assignedTo: assignedTo.trim(),
-      updatedAt: DateTime.now(),
-    );
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> dispatchCrate(String crateId, String assignedTo) =>
+      _change(crateId, CrateStatus.dispatched, assignedTo.trim());
 
-  Future<void> collectCrate(String crateId) async {
-    final idx = _crates.indexWhere((c) => c.id == crateId);
-    if (idx == -1) return;
-    _crates[idx] = _crates[idx].copyWith(
-      status: CrateStatus.available,
-      assignedTo: null,
-      updatedAt: DateTime.now(),
-    );
-    await _persist();
-    notifyListeners();
+  Future<void> collectCrate(String crateId) =>
+      _change(crateId, CrateStatus.available, null);
+
+  Future<void> _change(String id, CrateStatus status, String? to) async {
+    final crate = _crates.where((c) => c.id == id).firstOrNull;
+    if (crate == null) return;
+    queue.submitSimple([
+      _write(crate.copyWith(
+          status: status, assignedTo: to, updatedAt: DateTime.now()))
+    ]);
   }
 }

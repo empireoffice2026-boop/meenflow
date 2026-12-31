@@ -3,60 +3,23 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:meenflow/core/auth/auth_service.dart';
-import 'package:meenflow/core/auth/user_directory_service.dart';
-import 'package:meenflow/core/connectivity/connectivity_service.dart';
-import 'package:meenflow/core/market/crate_service.dart';
-import 'package:meenflow/core/market/market_operations_service.dart';
-import 'package:meenflow/core/market/masters_service.dart';
-import 'package:meenflow/core/sync/sync_outbox.dart';
-import 'package:meenflow/data/local/local_wholesale_repository.dart';
-import 'package:meenflow/domain/entities/sale_invoice.dart';
+import 'package:meenflow/core/app_services.dart';
 import 'package:meenflow/main.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _InstantAdapter implements CloudSyncAdapter {
-  @override
-  Future<void> pushOutboxItem(SyncOutboxItem item) async {}
-}
+import 'fake_cloud.dart';
 
-late LocalWholesaleRepository repo;
-late MarketOperationsService market;
+late AppServices app;
+late FakePhone phone;
 
 Future<void> pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
-  final auth = AuthService();
-  final dir = UserDirectoryService();
-  final masters = MastersService();
-  final crates = CrateService();
-  final net = ConnectivityService();
-  final status = SyncStatusNotifier();
-  market = MarketOperationsService();
-  repo = LocalWholesaleRepository(
-      connectivity: net, cloudAdapter: _InstantAdapter(), syncStatus: status);
-  await auth.initialize();
-  await dir.initialize();
-  await masters.initialize();
-  await crates.initialize();
-  await market.initialize();
-  await repo.initialize();
-  await tester.pumpWidget(MultiProvider(
-    providers: [
-      ChangeNotifierProvider.value(value: auth),
-      ChangeNotifierProvider.value(value: dir),
-      ChangeNotifierProvider.value(value: market),
-      ChangeNotifierProvider.value(value: masters),
-      ChangeNotifierProvider.value(value: crates),
-      ChangeNotifierProvider.value(value: net),
-      ChangeNotifierProvider.value(value: status),
-      ChangeNotifierProvider.value(value: repo),
-    ],
-    child: const MeenFlowApp(),
-  ));
+  phone = FakePhone(demoServer());
+  app = AppServices(phone);
+  await tester.pumpWidget(app.provide(const MeenFlowApp()));
   await tester.pumpAndSettle();
 }
 
@@ -92,7 +55,7 @@ void main() {
 
   testWidgets('wrong password stays on login', (tester) async {
     await pumpApp(tester);
-    await signIn(tester, 'owner@meenflow.app', 'wrong-one');
+    await signIn(tester, 'owner@x.test', 'wrong-one');
     expect(find.text('Wrong email or password.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
@@ -100,7 +63,7 @@ void main() {
   testWidgets('salesperson bills only own stock and sees no profit',
       (tester) async {
     await pumpApp(tester);
-    await signIn(tester, 'rashid@meenflow.app', 'demo1234');
+    await signIn(tester, 'rashid@x.test', 'test-pass');
     expect(find.text('Profit & Commission'), findsNothing);
     expect(find.text('Accept Vehicle'), findsNothing);
     expect(find.text('Return Unsold'), findsOneWidget);
@@ -119,38 +82,28 @@ void main() {
     await tester.ensureVisible(find.text('Generate Bill'));
     await tester.tap(find.text('Generate Bill'));
     await tester.pumpAndSettle();
-    expect(repo.invoices, isEmpty);
+    expect(app.billing.invoices, isEmpty);
 
     await fill('Boxes', '3');
     await tester.tap(find.text('Generate Bill'));
     await tester.pumpAndSettle();
-    expect(repo.invoices.single.invoiceNumber, 'MF-1001');
-    expect(
-        market.allocations.firstWhere((a) => a.id == 'alloc-1').soldBoxes, 3);
+    expect(app.billing.invoices.single.invoiceNumber, 'MF-R-1001');
+    expect(app.market.allocations.firstWhere((a) => a.id == 'a1').soldBoxes, 3);
   });
 
   testWidgets('payment picked from suggestions reduces the balance',
       (tester) async {
     await pumpApp(tester);
-    await signIn(tester, 'rashid@meenflow.app', 'demo1234');
-    await repo.recordSale(
-      SaleInvoice(
-        id: 'b1',
-        tenantId: 't',
-        invoiceNumber: 'MF-1001',
-        customerName: 'Metro Fish Traders → Metro Branch 1',
-        lotId: 'item-goa-1',
-        species: 'King Fish',
-        weightKg: 10,
-        cratesIssued: 1,
-        ratePerKg: 600,
-        totalAmount: 6000,
-        paidAmount: 0,
-        paymentMode: 'Credit',
-        createdAt: DateTime(2026),
-      ),
-      fromAllocation: true,
+    await signIn(tester, 'rashid@x.test', 'test-pass');
+    await app.billing.recordSale(
+      allocation: app.market.allocations.firstWhere((a) => a.id == 'a1'),
+      customerName: 'Metro Fish Traders → Metro Branch 1',
+      weightKg: 10,
+      boxes: 1,
+      ratePerKg: 600,
+      paymentMode: 'Credit',
     );
+    await tester.pumpAndSettle();
     await openTab(tester, 'Ledger');
     await tester.tap(find.widgetWithText(TextField, 'Customer Name'));
     await tester.pumpAndSettle();
@@ -162,7 +115,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Paid (₹)'), '1000');
     await tester.tap(find.text('Record Payment'));
     await tester.pumpAndSettle();
-    expect(repo.customerBalances.values.single, 5000);
+    expect(app.billing.customerBalances.values.single, 5000);
 
     await tester.tap(find.text('Ledger Reports'));
     await tester.pumpAndSettle();
@@ -172,9 +125,8 @@ void main() {
   testWidgets('owner can open every tab on a phone without layout errors',
       (tester) async {
     await pumpApp(tester);
-    await tester.ensureVisible(find.text('Quick Demo Sign-In'));
-    await tester.tap(find.text('Quick Demo Sign-In'));
-    await tester.pumpAndSettle();
+    await signIn(tester, 'owner@x.test', 'test-pass');
+    expect(find.text('Test Fish Co'), findsOneWidget);
     expect(find.text('Profit & Commission'), findsOneWidget);
     for (final t in [
       'LR',
@@ -189,5 +141,63 @@ void main() {
       await openTab(tester, t);
       expect(tester.takeException(), isNull, reason: t);
     }
+  });
+
+  testWidgets('a login without access sees nothing but the notice',
+      (tester) async {
+    await pumpApp(tester);
+    phone.server.passwords['new@x.test'] = (uid: 'new', password: 'test-pass');
+    await signIn(tester, 'new@x.test', 'test-pass');
+    expect(find.textContaining('does not have access'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In'), findsOneWidget);
+  });
+
+  testWidgets('a refused bill is shown and can be deleted after asking',
+      (tester) async {
+    await pumpApp(tester);
+    await signIn(tester, 'rashid@x.test', 'test-pass');
+    phone.online = false;
+    await app.billing.recordSale(
+      allocation: app.market.allocations.firstWhere((a) => a.id == 'a1'),
+      customerName: 'Metro',
+      weightKg: 10,
+      boxes: 5,
+      ratePerKg: 600,
+      paymentMode: 'Cash',
+    );
+    phone.server.docs['allocations/a1']!['soldBoxes'] = 8;
+    phone.online = true;
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('1 not accepted'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('MF-R-1001'), findsWidgets);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(app.queue.refused, hasLength(1));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(app.queue.refused, isEmpty);
+    expect(find.textContaining('not accepted'), findsNothing);
+  });
+
+  testWidgets('owner sees staff with their bill series and can disable them',
+      (tester) async {
+    await pumpApp(tester);
+    await signIn(tester, 'owner@x.test', 'test-pass');
+    await openTab(tester, 'Roles');
+    expect(find.textContaining('Bills MF-R-'), findsOneWidget);
+    // Two salespeople, but no button for the owner's own account.
+    expect(find.text('Disable'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('Disable').first);
+    await tester.tap(find.text('Disable').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(disabled)'), findsOneWidget);
   });
 }

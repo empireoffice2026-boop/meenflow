@@ -282,6 +282,8 @@ class _IntakeScreenState extends State<IntakeScreen> {
                               style: TextStyle(
                                   fontSize: 16, fontWeight: FontWeight.bold)),
                           SegmentedButton<bool>(
+                            // The tick makes it too wide for a phone.
+                            showSelectedIcon: false,
                             segments: const [
                               ButtonSegment(
                                   value: true, label: Text('With LR')),

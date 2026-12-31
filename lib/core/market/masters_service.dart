@@ -1,7 +1,7 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+
+import '../cloud/cloud_backend.dart';
+import '../cloud/cloud_service.dart';
 
 class SupplierMaster {
   final String id;
@@ -37,30 +37,6 @@ class SupplierMaster {
         isCommission: json['isCommission'] as bool? ?? true,
         defaultCommissionPercent:
             (json['defaultCommissionPercent'] as num?)?.toDouble() ?? 6.0,
-      );
-}
-
-class UnitMaster {
-  final String id;
-  final String name;
-  final double kgEquivalent;
-
-  const UnitMaster({
-    required this.id,
-    required this.name,
-    this.kgEquivalent = 1.0,
-  });
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'kgEquivalent': kgEquivalent,
-      };
-
-  factory UnitMaster.fromJson(Map<String, dynamic> json) => UnitMaster(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        kgEquivalent: (json['kgEquivalent'] as num?)?.toDouble() ?? 1.0,
       );
 }
 
@@ -147,178 +123,68 @@ class SubCustomerMaster {
       );
 }
 
-class MastersService extends ChangeNotifier {
-  static const _itemsKey = 'meenflow_master_items_v1';
-  static const _unitsKey = 'meenflow_master_units_v1';
-  static const _originsKey = 'meenflow_master_origins_v1';
-  static const _suppliersKey = 'meenflow_master_suppliers_v1';
-  static const _mainCustKey = 'meenflow_master_main_cust_v1';
-  static const _subCustKey = 'meenflow_master_sub_cust_v1';
+class MastersService extends CloudService {
+  static const _suppliersCol = 'suppliers';
+  static const _itemsCol = 'items';
+  static const _originsCol = 'origins';
+  static const _mainCol = 'mainCustomers';
+  static const _subCol = 'subCustomers';
   final Uuid _uuid = const Uuid();
 
-  List<UnitMaster> _units = [];
-  List<String> _origins = [];
+  List<({String id, String name})> _origins = [];
   List<SupplierMaster> _suppliers = [];
   List<FishItemMaster> _items = [];
   List<MainCustomerMaster> _mainCustomers = [];
   List<SubCustomerMaster> _subCustomers = [];
 
-  List<UnitMaster> get units => List.unmodifiable(_units);
-  List<String> get origins => List.unmodifiable(_origins);
+  MastersService(super.queue);
+
+  List<String> get origins => _origins.map((o) => o.name).toList();
   List<SupplierMaster> get suppliers => List.unmodifiable(_suppliers);
   List<FishItemMaster> get items => List.unmodifiable(_items);
   List<MainCustomerMaster> get mainCustomers =>
       List.unmodifiable(_mainCustomers);
   List<SubCustomerMaster> get subCustomers => List.unmodifiable(_subCustomers);
 
-  Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    final uRaw = prefs.getString(_unitsKey);
-    final oRaw = prefs.getString(_originsKey);
-    final supRaw = prefs.getString(_suppliersKey);
-    final iRaw = prefs.getString(_itemsKey);
-    final mRaw = prefs.getString(_mainCustKey);
-    final sRaw = prefs.getString(_subCustKey);
-
-    if (uRaw != null) {
-      _units = (jsonDecode(uRaw) as List)
-          .map((e) => UnitMaster.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    if (oRaw != null) {
-      _origins = (jsonDecode(oRaw) as List).cast<String>();
-    }
-    if (supRaw != null) {
-      _suppliers = (jsonDecode(supRaw) as List)
-          .map((e) => SupplierMaster.fromJson(e as Map<String, dynamic>))
-          .toList();
+  @override
+  void startWatching() {
+    List<T> sorted<T>(List<Map<String, dynamic>> records,
+        T Function(Map<String, dynamic>) parse) {
+      String key(Map<String, dynamic> r) => (r['name'] as String).toLowerCase();
+      records.sort((a, b) => key(a).compareTo(key(b)));
+      return records.map(parse).toList();
     }
 
-    if (iRaw != null) {
-      _items = (jsonDecode(iRaw) as List)
-          .map((e) => FishItemMaster.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    if (mRaw != null) {
-      _mainCustomers = (jsonDecode(mRaw) as List)
-          .map((e) => MainCustomerMaster.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    if (sRaw != null) {
-      _subCustomers = (jsonDecode(sRaw) as List)
-          .map((e) => SubCustomerMaster.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-
-    // Seed only lists that were never saved. An emptied list stays empty, and
-    // never causes the other masters to be replaced by demo data.
-    final neverSaved = [uRaw, oRaw, supRaw, iRaw, mRaw, sRaw].contains(null);
-    if (neverSaved) {
-      _seedDefaults(
-        units: uRaw == null,
-        origins: oRaw == null,
-        suppliers: supRaw == null,
-        items: iRaw == null,
-        // Sub-customers belong to a main customer, so seed them together.
-        mainCustomers: mRaw == null,
-        subCustomers: sRaw == null && mRaw == null,
-      );
-      await _persist();
-    }
-    notifyListeners();
+    watchList(
+        _suppliersCol, (r) => _suppliers = sorted(r, SupplierMaster.fromJson));
+    watchList(_itemsCol, (r) => _items = sorted(r, FishItemMaster.fromJson));
+    watchList(
+        _originsCol,
+        (r) => _origins = sorted(
+            r, (o) => (id: o['id'] as String, name: o['name'] as String)));
+    watchList(_mainCol,
+        (r) => _mainCustomers = sorted(r, MainCustomerMaster.fromJson));
+    watchList(
+        _subCol, (r) => _subCustomers = sorted(r, SubCustomerMaster.fromJson));
   }
 
-  void _seedDefaults({
-    required bool units,
-    required bool origins,
-    required bool suppliers,
-    required bool items,
-    required bool mainCustomers,
-    required bool subCustomers,
-  }) {
-    if (origins) _origins = ['Goa', 'Ernakulam', 'Mangalore', 'Kozhikode'];
-    if (suppliers) {
-      _suppliers = [
-        const SupplierMaster(
-          id: 'sup-1',
-          name: 'Goa Marine Suppliers',
-          phone: '9822011122',
-          originLocation: 'Goa',
-          isCommission: true,
-          defaultCommissionPercent: 6.0,
-        ),
-        const SupplierMaster(
-          id: 'sup-2',
-          name: 'Cochin Harbor Agents',
-          phone: '9847055566',
-          originLocation: 'Ernakulam',
-          isCommission: false,
-          defaultCommissionPercent: 0.0,
-        ),
-      ];
-    }
-    if (units) {
-      _units = [
-        const UnitMaster(id: 'u-1', name: 'Box (25 kg)', kgEquivalent: 25),
-        const UnitMaster(id: 'u-2', name: 'Box (50 kg)', kgEquivalent: 50),
-        const UnitMaster(id: 'u-3', name: 'Crate (20 kg)', kgEquivalent: 20),
-        const UnitMaster(id: 'u-4', name: 'Kg', kgEquivalent: 1),
-      ];
-    }
-    if (items) {
-      _items = [
-        const FishItemMaster(
-            id: 'item-1',
-            name: 'King Fish (Neymeen)',
-            defaultKgPerBox: 25,
-            defaultBottomPrice: 560),
-        const FishItemMaster(
-            id: 'item-2',
-            name: 'Indian Mackerel (Ayila)',
-            defaultKgPerBox: 20,
-            defaultBottomPrice: 210),
-        const FishItemMaster(
-            id: 'item-3',
-            name: 'Tiger Prawns',
-            defaultKgPerBox: 15,
-            defaultBottomPrice: 760),
-      ];
-    }
-    if (mainCustomers) {
-      _mainCustomers = [
-        const MainCustomerMaster(
-            id: 'mc-1', name: 'Metro Fish Traders', phone: '9847011122'),
-        const MainCustomerMaster(
-            id: 'mc-2', name: 'Calicut Sea Foods', phone: '9847033344'),
-      ];
-    }
-    if (subCustomers) {
-      _subCustomers = [
-        const SubCustomerMaster(
-            id: 'sc-1', mainCustomerId: 'mc-1', name: 'Metro Branch 1'),
-        const SubCustomerMaster(
-            id: 'sc-2', mainCustomerId: 'mc-1', name: 'Metro Retailer A'),
-      ];
-    }
+  @override
+  void clear() {
+    _origins = [];
+    _suppliers = [];
+    _items = [];
+    _mainCustomers = [];
+    _subCustomers = [];
   }
 
-  Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _unitsKey, jsonEncode(_units.map((e) => e.toJson()).toList()));
-    await prefs.setString(_originsKey, jsonEncode(_origins));
-    await prefs.setString(
-        _suppliersKey, jsonEncode(_suppliers.map((e) => e.toJson()).toList()));
-    await prefs.setString(
-        _itemsKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
-    await prefs.setString(_mainCustKey,
-        jsonEncode(_mainCustomers.map((e) => e.toJson()).toList()));
-    await prefs.setString(
-        _subCustKey, jsonEncode(_subCustomers.map((e) => e.toJson()).toList()));
-  }
+  void _set(String collection, String id, Map<String, dynamic> data) =>
+      queue.submitSimple([RecordWrite.set(collection, id, data..remove('id'))]);
+
+  void _delete(String collection, String id) =>
+      queue.submitSimple([RecordWrite.delete(collection, id)]);
 
   bool _hasOrigin(String name) =>
-      _origins.any((o) => o.toLowerCase() == name.toLowerCase());
+      _origins.any((o) => o.name.toLowerCase() == name.toLowerCase());
 
   /// Phone for a bill's customer label ("Main → Sub"): the sub-customer's own
   /// number if there is one, otherwise the main customer's.
@@ -342,29 +208,24 @@ class MastersService extends ChangeNotifier {
   Future<void> addOrigin(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty || _hasOrigin(trimmed)) return;
-    _origins.add(trimmed);
-    await _persist();
-    notifyListeners();
+    _set(_originsCol, _uuid.v4(), {'name': trimmed});
   }
 
   Future<void> updateOrigin(String oldName, String newName) async {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) return;
-    final idx = _origins.indexOf(oldName);
-    if (idx == -1) return;
+    final old = _origins.where((o) => o.name == oldName).firstOrNull;
+    if (old == null) return;
     final isRecase = trimmed.toLowerCase() == oldName.toLowerCase();
     if (!isRecase && _hasOrigin(trimmed)) {
       throw StateError('Origin "$trimmed" already exists.');
     }
-    _origins[idx] = trimmed;
-    await _persist();
-    notifyListeners();
+    _set(_originsCol, old.id, {'name': trimmed});
   }
 
   Future<void> deleteOrigin(String name) async {
-    _origins.remove(name);
-    await _persist();
-    notifyListeners();
+    final old = _origins.where((o) => o.name == name).firstOrNull;
+    if (old != null) _delete(_originsCol, old.id);
   }
 
   Future<void> addSupplier({
@@ -373,18 +234,15 @@ class MastersService extends ChangeNotifier {
     required String originLocation,
     required bool isCommission,
     required double commissionPercent,
-  }) async {
-    _suppliers.add(SupplierMaster(
-      id: _uuid.v4(),
-      name: name.trim(),
-      phone: phone.trim(),
-      originLocation: originLocation.trim(),
-      isCommission: isCommission,
-      defaultCommissionPercent: isCommission ? commissionPercent : 0,
-    ));
-    await _persist();
-    notifyListeners();
-  }
+  }) =>
+      updateSupplier(
+        id: _uuid.v4(),
+        name: name,
+        phone: phone,
+        originLocation: originLocation,
+        isCommission: isCommission,
+        commissionPercent: commissionPercent,
+      );
 
   Future<void> updateSupplier({
     required String id,
@@ -394,126 +252,72 @@ class MastersService extends ChangeNotifier {
     required bool isCommission,
     required double commissionPercent,
   }) async {
-    final idx = _suppliers.indexWhere((s) => s.id == id);
-    if (idx == -1 || name.trim().isEmpty) return;
-    _suppliers[idx] = SupplierMaster(
-      id: id,
-      name: name.trim(),
-      phone: phone.trim(),
-      originLocation: originLocation.trim(),
-      isCommission: isCommission,
-      defaultCommissionPercent: isCommission ? commissionPercent : 0,
-    );
-    await _persist();
-    notifyListeners();
+    if (name.trim().isEmpty) return;
+    _set(
+        _suppliersCol,
+        id,
+        SupplierMaster(
+          id: id,
+          name: name.trim(),
+          phone: phone.trim(),
+          originLocation: originLocation.trim(),
+          isCommission: isCommission,
+          defaultCommissionPercent: isCommission ? commissionPercent : 0,
+        ).toJson());
   }
 
-  Future<void> deleteSupplier(String id) async {
-    _suppliers.removeWhere((s) => s.id == id);
-    await _persist();
-    notifyListeners();
-  }
-
-  Future<void> addUnit(String name, double kgEquivalent) async {
-    _units.add(UnitMaster(
-      id: _uuid.v4(),
-      name: name.trim(),
-      kgEquivalent: kgEquivalent,
-    ));
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> deleteSupplier(String id) async => _delete(_suppliersCol, id);
 
   Future<void> addFishItem(
       String name, double kgPerBox, double bottomPrice) async {
-    _items.add(FishItemMaster(
-      id: _uuid.v4(),
-      name: name.trim(),
-      defaultKgPerBox: kgPerBox,
-      defaultBottomPrice: bottomPrice,
-    ));
-    await _persist();
-    notifyListeners();
+    final id = _uuid.v4();
+    _set(
+        _itemsCol,
+        id,
+        FishItemMaster(
+          id: id,
+          name: name.trim(),
+          defaultKgPerBox: kgPerBox,
+          defaultBottomPrice: bottomPrice,
+        ).toJson());
   }
 
   Future<void> updateFishItem(String id, String newName) async {
-    final trimmed = newName.trim();
-    if (trimmed.isEmpty) return;
-    final idx = _items.indexWhere((i) => i.id == id);
-    if (idx == -1) return;
-    final old = _items[idx];
-    _items[idx] = FishItemMaster(
-      id: old.id,
-      name: trimmed,
-      defaultKgPerBox: old.defaultKgPerBox,
-      defaultBottomPrice: old.defaultBottomPrice,
-    );
-    await _persist();
-    notifyListeners();
+    if (newName.trim().isEmpty) return;
+    queue.submitSimple([
+      RecordWrite.update(_itemsCol, id, {'name': newName.trim()})
+    ]);
   }
 
-  Future<void> deleteFishItem(String id) async {
-    _items.removeWhere((i) => i.id == id);
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> deleteFishItem(String id) async => _delete(_itemsCol, id);
 
-  Future<void> addMainCustomer(String name, String phone) async {
-    _mainCustomers.add(MainCustomerMaster(
-      id: _uuid.v4(),
-      name: name.trim(),
-      phone: phone.trim(),
-    ));
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> addMainCustomer(String name, String phone) =>
+      updateMainCustomer(_uuid.v4(), name, phone);
 
   Future<void> updateMainCustomer(String id, String name, String phone) async {
-    final idx = _mainCustomers.indexWhere((c) => c.id == id);
-    if (idx == -1 || name.trim().isEmpty) return;
-    _mainCustomers[idx] = MainCustomerMaster(
-      id: id,
-      name: name.trim(),
-      phone: phone.trim(),
-    );
-    await _persist();
-    notifyListeners();
+    if (name.trim().isEmpty) return;
+    _set(_mainCol, id, {'name': name.trim(), 'phone': phone.trim()});
   }
 
-  Future<void> deleteMainCustomer(String id) async {
-    _mainCustomers.removeWhere((c) => c.id == id);
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> deleteMainCustomer(String id) async => _delete(_mainCol, id);
 
   Future<void> addSubCustomer(
       String mainCustomerId, String name, String phone) async {
-    _subCustomers.add(SubCustomerMaster(
-      id: _uuid.v4(),
-      mainCustomerId: mainCustomerId,
-      name: name.trim(),
-      phone: phone.trim(),
-    ));
-    await _persist();
-    notifyListeners();
+    if (name.trim().isEmpty) return;
+    _set(_subCol, _uuid.v4(), {
+      'mainCustomerId': mainCustomerId,
+      'name': name.trim(),
+      'phone': phone.trim(),
+    });
   }
 
   Future<void> updateSubCustomer(String id, String name, String phone) async {
-    final idx = _subCustomers.indexWhere((s) => s.id == id);
-    if (idx == -1 || name.trim().isEmpty) return;
-    _subCustomers[idx] = SubCustomerMaster(
-      id: id,
-      mainCustomerId: _subCustomers[idx].mainCustomerId,
-      name: name.trim(),
-      phone: phone.trim(),
-    );
-    await _persist();
-    notifyListeners();
+    if (name.trim().isEmpty) return;
+    queue.submitSimple([
+      RecordWrite.update(
+          _subCol, id, {'name': name.trim(), 'phone': phone.trim()})
+    ]);
   }
 
-  Future<void> deleteSubCustomer(String id) async {
-    _subCustomers.removeWhere((s) => s.id == id);
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> deleteSubCustomer(String id) async => _delete(_subCol, id);
 }

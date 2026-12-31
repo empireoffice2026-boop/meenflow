@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../core/auth/auth_service.dart';
 import '../../core/auth/current_access.dart';
 import '../../core/market/market_operations_service.dart';
 import '../../core/market/masters_service.dart';
 import '../../core/notifications/whatsapp_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/local/local_wholesale_repository.dart';
-import '../../domain/entities/sale_invoice.dart';
+import '../../core/market/billing_service.dart';
 
 class SalesScreen extends StatefulWidget {
   const SalesScreen({super.key});
@@ -63,7 +60,7 @@ class _SalesScreenState extends State<SalesScreen> {
   Future<void> _saveBill() async {
     if (!_formKey.currentState!.validate()) return;
     final market = context.read<MarketOperationsService>();
-    final repo = context.read<LocalWholesaleRepository>();
+    final repo = context.read<BillingService>();
     final access = context.readAccess();
     final activeAllocs = market.allocations
         .where((a) => a.availableBoxes > 0 && access.canUseAllocation(a))
@@ -100,21 +97,6 @@ class _SalesScreenState extends State<SalesScreen> {
     }
 
     final boxes = int.parse(_cratesCtrl.text.trim());
-    if (boxes > alloc.availableBoxes) {
-      _showError('Only ${alloc.availableBoxes} boxes available.');
-      return;
-    }
-
-    final weight = double.parse(_weightCtrl.text.trim());
-    // Whole paise, so balances add up exactly to what the bill shows.
-    final total = (weight * rate * 100).roundToDouble() / 100;
-    final paid = _paymentMode == 'Credit'
-        ? (double.tryParse(_paidCtrl.text.trim()) ?? 0)
-        : total;
-    if (paid > total) {
-      _showError('Advance cannot be more than the bill total.');
-      return;
-    }
 
     final mainCust = _mainCustomerCtrl.text.trim().isNotEmpty
         ? _mainCustomerCtrl.text.trim()
@@ -137,26 +119,16 @@ class _SalesScreenState extends State<SalesScreen> {
     final customerLabel =
         subCust.isNotEmpty ? '$mainCust → $subCust' : mainCust;
 
-    final invoice = SaleInvoice(
-      id: const Uuid().v4(),
-      tenantId:
-          context.read<AuthService>().session?.tenantId ?? 'demo-harbor-01',
-      invoiceNumber: repo.nextInvoiceNumber(),
-      customerName: customerLabel,
-      lotId: alloc.fishItemId,
-      species: alloc.species,
-      weightKg: weight,
-      cratesIssued: boxes,
-      ratePerKg: rate,
-      totalAmount: total,
-      paidAmount: paid,
-      paymentMode: _paymentMode,
-      createdAt: DateTime.now(),
-    );
-
     try {
-      await market.recordAllocatedSale(alloc.id, boxes);
-      await repo.recordSale(invoice, fromAllocation: true);
+      final invoice = await repo.recordSale(
+        allocation: alloc,
+        customerName: customerLabel,
+        weightKg: double.parse(_weightCtrl.text.trim()),
+        boxes: boxes,
+        ratePerKg: rate,
+        paymentMode: _paymentMode,
+        advance: double.tryParse(_paidCtrl.text.trim()) ?? 0,
+      );
       if (!mounted) return;
       _mainCustomerCtrl.clear();
       _subCustomerCtrl.clear();
@@ -181,7 +153,7 @@ class _SalesScreenState extends State<SalesScreen> {
   Widget build(BuildContext context) {
     final market = context.watch<MarketOperationsService>();
     final masters = context.watch<MastersService>();
-    final repo = context.watch<LocalWholesaleRepository>();
+    final repo = context.watch<BillingService>();
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final access = context.watchAccess();
     final activeAllocs = market.allocations
@@ -191,8 +163,8 @@ class _SalesScreenState extends State<SalesScreen> {
     if (_selectedAllocationId == null && activeAllocs.isNotEmpty) {
       _selectedAllocationId = activeAllocs.first.id;
     }
-    if (_selectedMainCustomerId == null && masters.mainCustomers.isNotEmpty) {
-      _selectedMainCustomerId = masters.mainCustomers.first.id;
+    if (!masters.mainCustomers.any((c) => c.id == _selectedMainCustomerId)) {
+      _selectedMainCustomerId = masters.mainCustomers.firstOrNull?.id;
     }
     final filteredSubs = masters.subCustomers
         .where((s) => s.mainCustomerId == _selectedMainCustomerId)

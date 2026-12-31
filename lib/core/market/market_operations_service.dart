@@ -1,135 +1,110 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/sale_invoice.dart';
 import '../../domain/entities/vehicle_consignment.dart';
+import '../cloud/cloud_backend.dart';
+import '../cloud/cloud_service.dart';
+import '../cloud/write_queue.dart';
 
-class MarketOperationsService extends ChangeNotifier {
-  static const _consignmentsKey = 'meenflow_consignments_v1';
-  static const _allocationsKey = 'meenflow_allocations_v1';
+class MarketOperationsService extends CloudService {
+  static const _consignmentsCol = 'consignments';
+  static const _allocationsCol = 'allocations';
+  static const _costsCol = 'itemCosts';
   final Uuid _uuid = const Uuid();
+
+  List<Map<String, dynamic>> _consignmentRecords = [];
+  List<Map<String, dynamic>> _allocationRecords = [];
+  Map<String, double> _costs = {};
+  bool _canSeeCosts = false;
 
   List<VehicleConsignment> _consignments = [];
   List<BoxAllocation> _allocations = [];
 
+  MarketOperationsService(super.queue);
+
+  /// Newest first.
   List<VehicleConsignment> get consignments => List.unmodifiable(_consignments);
   List<BoxAllocation> get allocations => List.unmodifiable(_allocations);
 
-  Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    final cRaw = prefs.getString(_consignmentsKey);
-    final aRaw = prefs.getString(_allocationsKey);
-
-    if (cRaw != null) {
-      _consignments = (jsonDecode(cRaw) as List)
-          .map((e) => VehicleConsignment.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    if (aRaw != null) {
-      _allocations = (jsonDecode(aRaw) as List)
-          .map((e) => BoxAllocation.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-
-    if (_consignments.isEmpty) {
-      _seedDefaults();
-      await _persist();
-    }
-    notifyListeners();
+  @override
+  void startWatching() {
+    watchList(_consignmentsCol, (r) {
+      _consignmentRecords = r;
+      _rebuild();
+    });
+    watchList(_allocationsCol, (r) {
+      _allocationRecords = r;
+      _rebuild();
+    });
+    if (_canSeeCosts) _watchCosts();
   }
 
-  void _seedDefaults() {
-    final now = DateTime.now();
-    _consignments = [
-      VehicleConsignment(
-        id: 'veh-goa-01',
-        vehicleNumber: 'GA-07-T-4421',
-        originLocation: 'Goa',
-        supplierName: 'Goa Marine Suppliers',
-        settlementType: SettlementType.commission,
-        commissionPercent: 6.0,
-        acceptedAt: now.subtract(const Duration(hours: 4)),
-        items: const [
-          ConsignmentFishItem(
-            id: 'item-goa-1',
-            species: 'King Fish (Neymeen)',
-            totalBoxes: 25,
-            allocatedBoxes: 10,
-            weightKg: 500,
-            costPerKg: 520,
-            bottomPricePerKg: 560,
-          ),
-          ConsignmentFishItem(
-            id: 'item-goa-2',
-            species: 'Indian Mackerel (Ayila)',
-            totalBoxes: 40,
-            allocatedBoxes: 15,
-            weightKg: 800,
-            costPerKg: 180,
-            bottomPricePerKg: 210,
-          ),
-        ],
-      ),
-      VehicleConsignment(
-        id: 'veh-ekm-01',
-        vehicleNumber: 'KL-07-CX-8812',
-        originLocation: 'Ernakulam',
-        supplierName: 'Cochin Harbor Agents',
-        settlementType: SettlementType.cash,
-        commissionPercent: 0,
-        acceptedAt: now.subtract(const Duration(hours: 2)),
-        items: const [
-          ConsignmentFishItem(
-            id: 'item-ekm-1',
-            species: 'Tiger Prawns',
-            totalBoxes: 15,
-            allocatedBoxes: 5,
-            weightKg: 225,
-            costPerKg: 700,
-            bottomPricePerKg: 760,
-          ),
-        ],
-      ),
-    ];
-
-    _allocations = [
-      BoxAllocation(
-        id: 'alloc-1',
-        consignmentId: 'veh-goa-01',
-        fishItemId: 'item-goa-1',
-        vehicleNumber: 'GA-07-T-4421',
-        originLocation: 'Goa',
-        species: 'King Fish (Neymeen)',
-        salespersonId: 'user-sales-1',
-        salespersonName: 'Rashid (Sales)',
-        allocatedBoxes: 10,
-        bottomPricePerKg: 560,
-        allocatedAt: now.subtract(const Duration(hours: 3)),
-      ),
-      BoxAllocation(
-        id: 'alloc-2',
-        consignmentId: 'veh-goa-01',
-        fishItemId: 'item-goa-2',
-        vehicleNumber: 'GA-07-T-4421',
-        originLocation: 'Goa',
-        species: 'Indian Mackerel (Ayila)',
-        salespersonId: 'user-sales-2',
-        salespersonName: 'Nizar (Sales)',
-        allocatedBoxes: 15,
-        bottomPricePerKg: 210,
-        allocatedAt: now.subtract(const Duration(hours: 2)),
-      ),
-    ];
+  /// Purchase cost is only readable for some roles.
+  void setCostAccess(bool allowed) {
+    if (!isAttached || allowed == _canSeeCosts) return;
+    _canSeeCosts = allowed;
+    if (allowed) {
+      _watchCosts();
+    } else {
+      stopWatching(_costsCol);
+      _costs = {};
+      _rebuild();
+      notifyListeners();
+    }
   }
 
-  Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_consignmentsKey,
-        jsonEncode(_consignments.map((e) => e.toJson()).toList()));
-    await prefs.setString(_allocationsKey,
-        jsonEncode(_allocations.map((e) => e.toJson()).toList()));
+  void _watchCosts() => watchList(_costsCol, (r) {
+        _costs = {
+          for (final c in r)
+            c['id'] as String: (c['costPerKg'] as num).toDouble(),
+        };
+        _rebuild();
+      });
+
+  @override
+  void clear() {
+    _consignmentRecords = [];
+    _allocationRecords = [];
+    _costs = {};
+    _canSeeCosts = false;
+    _consignments = [];
+    _allocations = [];
+  }
+
+  void _rebuild() {
+    final bottoms = <String, double>{};
+    final sorted = [..._consignmentRecords]..sort((a, b) {
+        final byDate =
+            (b['acceptedAt'] as String).compareTo(a['acceptedAt'] as String);
+        return byDate != 0
+            ? byDate
+            : (b['createdAt'] as String).compareTo(a['createdAt'] as String);
+      });
+    _consignments = sorted.map((r) {
+      final allocated = r['allocated'] as Map;
+      final bottom = r['bottom'] as Map;
+      return VehicleConsignment.fromJson({
+        ...r,
+        'items': (r['items'] as List).map((raw) {
+          final id = (raw as Map)['id'] as String;
+          bottoms[id] = (bottom[id] as num?)?.toDouble() ?? 0;
+          return <String, dynamic>{
+            ...raw,
+            'allocatedBoxes': allocated[id],
+            'bottomPricePerKg': bottoms[id],
+            'costPerKg': _costs[id] ?? 0,
+          };
+        }).toList(),
+      });
+    }).toList();
+    _allocations = _allocationRecords
+        .where((r) => (r['allocatedBoxes'] as num) > 0)
+        .map((r) => BoxAllocation.fromJson({
+              ...r,
+              'bottomPricePerKg': bottoms[r['fishItemId']] ?? 0,
+            }))
+        .toList()
+      ..sort((a, b) => b.allocatedAt.compareTo(a.allocatedAt));
   }
 
   Future<void> acceptVehicle({
@@ -142,31 +117,49 @@ class MarketOperationsService extends ChangeNotifier {
     required List<ConsignmentFishItem> items,
     DateTime? acceptedAt,
   }) async {
-    final consignment = VehicleConsignment(
-      id: _uuid.v4(),
-      lrNumber: lrNumber.trim(),
-      vehicleNumber: vehicleNumber.trim(),
-      originLocation: originLocation.trim(),
-      supplierName: supplierName.trim(),
-      settlementType: settlementType,
-      commissionPercent:
-          settlementType == SettlementType.commission ? commissionPercent : 0,
-      acceptedAt: acceptedAt ?? DateTime.now(),
-      items: items
-          .map((i) => ConsignmentFishItem(
-                id: _uuid.v4(),
-                species: i.species,
-                totalBoxes: i.totalBoxes,
-                kgPerBox: i.kgPerBox,
-                weightKg: i.weightKg,
-                costPerKg: i.costPerKg,
-                bottomPricePerKg: i.bottomPricePerKg,
-              ))
-          .toList(),
-    );
-    _consignments.insert(0, consignment);
-    await _persist();
-    notifyListeners();
+    final id = _uuid.v4();
+    final opId = _uuid.v4();
+    final now = DateTime.now();
+    final saved = [for (final i in items) (id: _uuid.v4(), item: i)];
+    final label = lrNumber.trim().isEmpty ? vehicleNumber : lrNumber;
+    await queue.submit(UnsentRecord(
+      opId: opId,
+      kind: 'intake',
+      title: 'Vehicle intake ${label.trim()}',
+      collection: _consignmentsCol,
+      id: id,
+      writes: [
+        RecordWrite.set(_consignmentsCol, id, {
+          'opId': opId,
+          'lrNumber': lrNumber.trim(),
+          'vehicleNumber': vehicleNumber.trim(),
+          'originLocation': originLocation.trim(),
+          'supplierName': supplierName.trim(),
+          'settlementType': settlementType.name,
+          'commissionPercent': settlementType == SettlementType.commission
+              ? commissionPercent
+              : 0,
+          'acceptedAt': (acceptedAt ?? now).toIso8601String(),
+          'createdAt': now.toIso8601String(),
+          'items': [
+            for (final s in saved)
+              {
+                'id': s.id,
+                'species': s.item.species,
+                'totalBoxes': s.item.totalBoxes,
+                'kgPerBox': s.item.kgPerBox,
+                'weightKg': s.item.weightKg,
+              },
+          ],
+          'totals': {for (final s in saved) s.id: s.item.totalBoxes},
+          'allocated': {for (final s in saved) s.id: 0},
+          'bottom': {for (final s in saved) s.id: s.item.bottomPricePerKg},
+        }),
+        for (final s in saved)
+          if (s.item.costPerKg > 0)
+            RecordWrite.set(_costsCol, s.id, {'costPerKg': s.item.costPerKg}),
+      ],
+    ));
   }
 
   Future<void> allocateBoxes({
@@ -176,111 +169,62 @@ class MarketOperationsService extends ChangeNotifier {
     required String salespersonName,
     required int boxes,
   }) async {
-    final cIndex = _consignments.indexWhere((c) => c.id == consignmentId);
-    if (cIndex == -1) throw StateError('Vehicle consignment not found.');
-    final c = _consignments[cIndex];
-    final iIndex = c.items.indexWhere((i) => i.id == fishItemId);
-    if (iIndex == -1) throw StateError('Fish item not found.');
-    final item = c.items[iIndex];
-
+    final c = _consignments.where((c) => c.id == consignmentId).firstOrNull;
+    if (c == null) throw StateError('Vehicle consignment not found.');
+    final item = c.items.where((i) => i.id == fishItemId).firstOrNull;
+    if (item == null) throw StateError('Fish item not found.');
     if (boxes <= 0 || boxes > item.remainingBoxes) {
       throw StateError('Only ${item.remainingBoxes} boxes available.');
     }
-
-    final updatedItems = List<ConsignmentFishItem>.from(c.items);
-    updatedItems[iIndex] =
-        item.copyWith(allocatedBoxes: item.allocatedBoxes + boxes);
-    _consignments[cIndex] = c.copyWith(items: updatedItems);
-
-    _allocations.insert(
-      0,
-      BoxAllocation(
-        id: _uuid.v4(),
-        consignmentId: c.id,
-        fishItemId: item.id,
-        vehicleNumber: c.vehicleNumber,
-        originLocation: c.originLocation,
-        species: item.species,
-        salespersonId: salespersonId,
-        salespersonName: salespersonName,
-        allocatedBoxes: boxes,
-        bottomPricePerKg: item.bottomPricePerKg,
-        allocatedAt: DateTime.now(),
-      ),
-    );
-    await _persist();
-    notifyListeners();
+    final id = _uuid.v4();
+    queue.submitSimple([
+      RecordWrite.set(_allocationsCol, id, {
+        'consignmentId': c.id,
+        'fishItemId': item.id,
+        'vehicleNumber': c.vehicleNumber,
+        'originLocation': c.originLocation,
+        'species': item.species,
+        'salespersonId': salespersonId,
+        'salespersonName': salespersonName,
+        'allocatedBoxes': boxes,
+        'soldBoxes': 0,
+        'allocatedAt': DateTime.now().toIso8601String(),
+      }),
+      _moveStock(c.id, item.id, id, boxes),
+    ]);
   }
+
+  RecordWrite _moveStock(
+          String consignmentId, String itemId, String allocationId, int by) =>
+      RecordWrite.update(
+        _consignmentsCol,
+        consignmentId,
+        {'lastAllocationId': allocationId},
+        increments: {'allocated.$itemId': by},
+      );
 
   Future<void> updateBottomPrice({
     required String consignmentId,
     required String fishItemId,
     required double newBottomPrice,
   }) async {
-    final cIndex = _consignments.indexWhere((c) => c.id == consignmentId);
-    if (cIndex == -1) return;
-    final c = _consignments[cIndex];
-    final updatedItems = c.items
-        .map((i) => i.id == fishItemId
-            ? i.copyWith(bottomPricePerKg: newBottomPrice)
-            : i)
-        .toList();
-    _consignments[cIndex] = c.copyWith(items: updatedItems);
-
-    _allocations = _allocations
-        .map((a) => a.fishItemId == fishItemId
-            ? a.copyWith(bottomPricePerKg: newBottomPrice)
-            : a)
-        .toList();
-    await _persist();
-    notifyListeners();
+    queue.submitSimple([
+      RecordWrite.update(_consignmentsCol, consignmentId,
+          {'bottom.$fishItemId': newBottomPrice}),
+    ]);
   }
 
-  /// End-of-day: Salesperson returns unsold boxes back to the company.
+  /// End-of-day: Salesperson returns unsold boxes back to the company. The
+  /// sold part stays, so LR reports still show what was sold.
   Future<void> returnUnsoldBoxes(String allocationId) async {
-    final aIndex = _allocations.indexWhere((a) => a.id == allocationId);
-    if (aIndex == -1) return;
-    final alloc = _allocations[aIndex];
+    final alloc = _allocations.where((a) => a.id == allocationId).firstOrNull;
+    if (alloc == null || alloc.availableBoxes <= 0) return;
     final unsold = alloc.availableBoxes;
-    if (unsold <= 0) return;
-
-    final cIndex = _consignments.indexWhere((c) => c.id == alloc.consignmentId);
-    if (cIndex != -1) {
-      final c = _consignments[cIndex];
-      final updatedItems = c.items.map((i) {
-        if (i.id == alloc.fishItemId) {
-          return i.copyWith(
-            allocatedBoxes: (i.allocatedBoxes - unsold).clamp(0, i.totalBoxes),
-          );
-        }
-        return i;
-      }).toList();
-      _consignments[cIndex] = c.copyWith(items: updatedItems);
-    }
-
-    // Keep the sold part so LR reports still show what was sold.
-    if (alloc.soldBoxes > 0) {
-      _allocations[aIndex] = alloc.copyWith(allocatedBoxes: alloc.soldBoxes);
-    } else {
-      _allocations.removeAt(aIndex);
-    }
-    await _persist();
-    notifyListeners();
-  }
-
-  /// Deducts sold boxes from a salesperson's allocation when a bill is generated.
-  Future<void> recordAllocatedSale(String allocationId, int boxesSold) async {
-    if (boxesSold <= 0) return;
-    final aIndex = _allocations.indexWhere((a) => a.id == allocationId);
-    if (aIndex == -1) return;
-    final alloc = _allocations[aIndex];
-    if (boxesSold > alloc.availableBoxes) {
-      throw StateError('Only ${alloc.availableBoxes} boxes available.');
-    }
-    _allocations[aIndex] =
-        alloc.copyWith(soldBoxes: alloc.soldBoxes + boxesSold);
-    await _persist();
-    notifyListeners();
+    queue.submitSimple([
+      RecordWrite.update(_allocationsCol, alloc.id, const {},
+          increments: {'allocatedBoxes': -unsold}),
+      _moveStock(alloc.consignmentId, alloc.fishItemId, alloc.id, -unsold),
+    ]);
   }
 
   /// Earnings from bills that can be traced to a consignment item.

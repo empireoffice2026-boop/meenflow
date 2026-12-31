@@ -15,7 +15,7 @@ class CurrentAccess {
 
   factory CurrentAccess.resolve(AuthService auth, UserDirectoryService dir) {
     final session = auth.session;
-    final user = session == null ? null : dir.userByEmail(session.email);
+    final user = session == null ? null : dir.userById(session.userId);
     return CurrentAccess(
       user: user,
       role: user == null ? null : dir.roleById(user.roleId),

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/market/market_operations_service.dart';
 import '../../core/market/masters_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/local/local_wholesale_repository.dart';
+import '../../core/market/billing_service.dart';
 
 class MastersScreen extends StatefulWidget {
   const MastersScreen({super.key});
@@ -173,8 +173,8 @@ class _MastersScreenState extends State<MastersScreen> {
                                     onPressed: () async {
                                       final market = context
                                           .read<MarketOperationsService>();
-                                      final repo = context
-                                          .read<LocalWholesaleRepository>();
+                                      final repo =
+                                          context.read<BillingService>();
                                       final nameLower = i.name.toLowerCase();
                                       final hasConsignmentTx =
                                           market.consignments.any((c) => c.items
@@ -655,7 +655,7 @@ class _MastersScreenState extends State<MastersScreen> {
                                       final hasSub = masters.subCustomers
                                           .any((s) => s.mainCustomerId == c.id);
                                       final hasInv = context
-                                          .read<LocalWholesaleRepository>()
+                                          .read<BillingService>()
                                           .invoices
                                           .any((inv) => inv.customerName
                                               .toLowerCase()
@@ -806,7 +806,7 @@ class _MastersScreenState extends State<MastersScreen> {
                                       color: Colors.red),
                                   onPressed: () async {
                                     final hasInv = context
-                                        .read<LocalWholesaleRepository>()
+                                        .read<BillingService>()
                                         .invoices
                                         .any((inv) => inv.customerName
                                             .toLowerCase()

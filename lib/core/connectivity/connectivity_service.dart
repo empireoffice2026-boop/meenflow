@@ -2,17 +2,14 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
-/// Monitors network connectivity and supports manual offline simulation
-/// for testing disconnection & offline-first sync behavior.
+/// Monitors network connectivity.
 class ConnectivityService extends ChangeNotifier {
   final Connectivity _connectivity = Connectivity();
   StreamSubscription<List<ConnectivityResult>>? _subscription;
 
   bool _hasNetwork = true;
-  bool _simulateOffline = false;
 
-  bool get isOnline => _hasNetwork && !_simulateOffline;
-  bool get isSimulatingOffline => _simulateOffline;
+  bool get isOnline => _hasNetwork;
 
   ConnectivityService() {
     _init();
@@ -22,7 +19,8 @@ class ConnectivityService extends ChangeNotifier {
     try {
       final results = await _connectivity.checkConnectivity();
       _updateFromResults(results);
-      _subscription = _connectivity.onConnectivityChanged.listen(_updateFromResults);
+      _subscription =
+          _connectivity.onConnectivityChanged.listen(_updateFromResults);
     } catch (_) {
       // Fallback to online if platform plugin is unavailable in test environments
       _hasNetwork = true;
@@ -35,11 +33,6 @@ class ConnectivityService extends ChangeNotifier {
       _hasNetwork = connected;
       notifyListeners();
     }
-  }
-
-  void toggleSimulateOffline() {
-    _simulateOffline = !_simulateOffline;
-    notifyListeners();
   }
 
   @override

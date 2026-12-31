@@ -1,0 +1,200 @@
+rules_version = '2';
+
+// MeenFlow access rules. Every signed-in person needs an active
+// members/{uid} record; without one they can read and write nothing.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() {
+      return get(/databases/$(db)/documents/members/$(request.auth.uid)).data;
+    }
+    function active(cid) {
+      return request.auth != null && me().active == true && me().companyId == cid;
+    }
+    function isOwner() {
+      return me().roleId == 'role-owner';
+    }
+    function permsOf(cid, roleId) {
+      return get(/databases/$(db)/documents/companies/$(cid)/roles/$(roleId)).data.permissions;
+    }
+    function can(cid, p) {
+      return active(cid) && (isOwner() || p in permsOf(cid, me().roleId));
+    }
+    // Nobody can hand out permissions they do not have themselves.
+    function mayGrant(cid, perms) {
+      return isOwner() || permsOf(cid, me().roleId).hasAll(perms);
+    }
+    function mayAssign(cid, roleId) {
+      return isOwner()
+        || (roleId != 'role-owner' && mayGrant(cid, permsOf(cid, roleId)));
+    }
+
+    match /members/{uid} {
+      function valid(d) {
+        return d.keys().hasOnly(['companyId', 'name', 'email', 'roleId', 'billCode', 'active'])
+          && d.name is string && d.email is string && d.active is bool
+          && d.billCode.matches('[A-Z][A-Z0-9]{0,2}');
+      }
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow read: if active(resource.data.companyId);
+      allow create: if can(request.resource.data.companyId, 'manageUsers')
+        && valid(request.resource.data)
+        && mayAssign(request.resource.data.companyId, request.resource.data.roleId);
+      allow update: if can(resource.data.companyId, 'manageUsers')
+        && request.auth.uid != uid
+        && valid(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'roleId', 'active'])
+        && mayAssign(resource.data.companyId, resource.data.roleId)
+        && mayAssign(resource.data.companyId, request.resource.data.roleId);
+    }
+
+    match /companies/{cid} {
+      function doc(col, id) {
+        return get(/databases/$(db)/documents/companies/$(cid)/$(col)/$(id)).data;
+      }
+      function docAfter(col, id) {
+        return getAfter(/databases/$(db)/documents/companies/$(cid)/$(col)/$(id)).data;
+      }
+      function had(col, id) {
+        return exists(/databases/$(db)/documents/companies/$(cid)/$(col)/$(id));
+      }
+      function near(a, b) {
+        return math.abs(a - b) < 0.01;
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      allow read: if active(cid);
+      allow create, update: if can(cid, 'manageUsers')
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string;
+
+      match /roles/{roleId} {
+        allow read: if active(cid);
+        allow create: if can(cid, 'manageUsers') && roleId != 'role-owner'
+          && mayGrant(cid, request.resource.data.permissions);
+        allow update: if can(cid, 'manageUsers') && roleId != 'role-owner'
+          && mayGrant(cid, resource.data.permissions)
+          && mayGrant(cid, request.resource.data.permissions);
+      }
+
+      // Lists edited in Masters and Crates.
+      match /{list}/{id} {
+        function isList() {
+          return list in ['suppliers', 'items', 'origins', 'mainCustomers',
+                          'subCustomers', 'crates'];
+        }
+        allow read: if isList() && active(cid);
+        allow write: if isList()
+          && (can(cid, 'manageCustomers') || can(cid, 'viewAccounts'));
+      }
+
+      // Purchase cost is kept apart from the stock everyone can see.
+      match /itemCosts/{itemId} {
+        allow read: if can(cid, 'viewAccounts') || can(cid, 'acceptVehicles');
+        allow create: if can(cid, 'acceptVehicles')
+          && request.resource.data.costPerKg >= 0;
+      }
+
+      match /consignments/{id} {
+        // Allocated boxes only move together with one allocation record.
+        function allocationMoves() {
+          let aid = request.resource.data.lastAllocationId;
+          let a = docAfter('allocations', aid);
+          let before = had('allocations', aid) ? doc('allocations', aid).allocatedBoxes : 0;
+          let now = request.resource.data.allocated;
+          let was = resource.data.allocated;
+          return changed().hasOnly(['allocated', 'lastAllocationId'])
+            && now.diff(was).affectedKeys().hasOnly([a.fishItemId])
+            && a.consignmentId == id
+            && a.allocatedBoxes != before
+            && now[a.fishItemId] - was[a.fishItemId] == a.allocatedBoxes - before
+            && now[a.fishItemId] >= 0
+            && now[a.fishItemId] <= resource.data.totals[a.fishItemId];
+        }
+        allow read: if active(cid);
+        allow create: if can(cid, 'acceptVehicles')
+          && request.resource.data.allocated.keys().toSet()
+               == request.resource.data.totals.keys().toSet()
+          && request.resource.data.allocated.values().toSet().hasOnly([0]);
+        allow update: if (active(cid) && allocationMoves())
+          || (can(cid, 'setBottomPrice') && changed().hasOnly(['bottom'])
+              && request.resource.data.bottom.keys().hasOnly(resource.data.totals.keys()));
+      }
+
+      match /allocations/{id} {
+        function next() { return request.resource.data; }
+        function stockDelta() {
+          return docAfter('consignments', next().consignmentId).allocated[next().fishItemId]
+            - doc('consignments', next().consignmentId).allocated[next().fishItemId];
+        }
+        function mine() {
+          return resource.data.salespersonId == request.auth.uid
+            || can(cid, 'allocateBoxes');
+        }
+        function isSale() {
+          let inv = next().lastInvoice;
+          return changed().hasOnly(['soldBoxes', 'lastInvoice'])
+            && can(cid, 'createSales')
+            && !had('invoices', inv)
+            && docAfter('invoices', inv).allocationId == id
+            && next().soldBoxes - resource.data.soldBoxes == docAfter('invoices', inv).cratesIssued
+            && next().soldBoxes <= next().allocatedBoxes;
+        }
+        function isReturn() {
+          return changed().hasOnly(['allocatedBoxes'])
+            && next().allocatedBoxes < resource.data.allocatedBoxes
+            && next().allocatedBoxes >= resource.data.soldBoxes
+            && stockDelta() == next().allocatedBoxes - resource.data.allocatedBoxes;
+        }
+        allow read: if active(cid);
+        allow create: if can(cid, 'allocateBoxes')
+          && next().allocatedBoxes is int && next().allocatedBoxes > 0
+          && next().soldBoxes == 0
+          && stockDelta() == next().allocatedBoxes;
+        allow update: if active(cid) && mine() && (isSale() || isReturn());
+      }
+
+      // Bills and ledger entries are never changed or deleted once saved.
+      match /invoices/{number} {
+        function d() { return request.resource.data; }
+        function balance() { return d().totalAmount - d().paidAmount; }
+        allow read: if active(cid);
+        allow create: if can(cid, 'createSales')
+          && d().sellerId == request.auth.uid
+          && number.matches('MF-' + me().billCode + '-[0-9]+')
+          && d().invoiceNumber == number
+          && d().weightKg > 0 && d().ratePerKg > 0
+          && d().cratesIssued is int && d().cratesIssued >= 0
+          && near(d().totalAmount, d().weightKg * d().ratePerKg)
+          && d().paidAmount >= 0 && balance() > -0.001
+          && docAfter('allocations', d().allocationId).lastInvoice == number
+          && docAfter('allocations', d().allocationId).fishItemId == d().lotId
+          && (balance() < 0.005
+              || near(docAfter('ledger', 'bill-' + number).debitAmount, balance()));
+      }
+
+      match /ledger/{id} {
+        function d() { return request.resource.data; }
+        function isPayment() {
+          return !id.matches('bill-.*')
+            && (can(cid, 'manageCustomers') || can(cid, 'viewAccounts'))
+            && d().creditAmount > 0 && d().debitAmount == 0;
+        }
+        function isBill() {
+          let inv = docAfter('invoices', d().invoiceNumber);
+          return id == 'bill-' + d().invoiceNumber
+            && can(cid, 'createSales')
+            && !had('invoices', d().invoiceNumber)
+            && d().creditAmount == 0
+            && d().partyName == inv.customerName
+            && near(d().debitAmount, inv.totalAmount - inv.paidAmount);
+        }
+        allow read: if active(cid);
+        allow create: if d().createdBy == request.auth.uid
+          && (isPayment() || isBill());
+      }
+    }
+  }
+}

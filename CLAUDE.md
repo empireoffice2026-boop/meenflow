@@ -11,20 +11,11 @@
 
 ---
 
-## 2. Default Demo Logins & Credentials
-- **Default Demo Company**: `NKK Fish Comission Agents` (Quick Demo Sign-In button on Login screen)
-- **Owner / Admin**:
-  - Email: `owner@meenflow.app`
-  - Password: `demo1234`
-  - Permissions: Full access to all tabs & Company Settings
-- **Salesperson 1**:
-  - Email: `rashid@meenflow.app`
-  - Password: `demo1234`
-  - Permissions: `createSales`, `manageCustomers`
-- **Salesperson 2**:
-  - Email: `nizar@meenflow.app`
-  - Password: `demo1234`
-  - Permissions: `createSales`, `manageCustomers`
+## 2. Logins & Access
+- Sign-in is Firebase Authentication (email + password). There are no demo logins in the app and no passwords in this repo.
+- A login only works if `members/{uid}` exists and is active. The owner adds and disables people in the **Roles** tab.
+- The first owner is created once in the Firebase console: a login, `companies/{id}` (`name`), and `members/{uid}` with `companyId, name, email, roleId: "role-owner", billCode, active: true`.
+- Local test logins are in `firestore_tests/seed.mjs` (emulators only).
 
 ---
 
@@ -39,25 +30,30 @@
 ## 4. Architecture & File Map
 ```
 lib/
-├── main.dart                                   # App shell, 80px white AppBar + 68px logo, role-based tabs
+├── main.dart                                   # Startup, app shell, 80px white AppBar + 68px logo, role-based tabs
 ├── core/
+│   ├── app_services.dart                       # Creates all services and connects them to the signed-in company
 │   ├── auth/
-│   │   ├── auth_service.dart                   # Offline-safe session & Company Name update
-│   │   └── user_directory_service.dart         # Micro-level AppRole & AppUser CRUD
+│   │   ├── auth_service.dart                   # Follows the login and its company membership
+│   │   ├── current_access.dart                 # What the signed-in user may see and do
+│   │   └── user_directory_service.dart         # Company name, roles, staff, bill codes
+│   ├── cloud/
+│   │   ├── cloud_backend.dart                  # Interfaces: CloudBackend, RecordStore, RecordWrite
+│   │   ├── cloud_service.dart                  # Base class mirroring shared collections
+│   │   └── write_queue.dart                    # Background sending; keeps bills until the server accepts them
 │   ├── connectivity/connectivity_service.dart  # Network monitor
 │   ├── market/
 │   │   ├── market_operations_service.dart      # LR/Vehicle consignments, box allocations, bottom price, unsold return
+│   │   ├── billing_service.dart                # Bills (MF-R-1001 per person), payments, balances
 │   │   ├── masters_service.dart                # Fish Items, Suppliers, Origins, Main Customers, Sub-Customers
 │   │   └── crate_service.dart                  # Numbered crates (auto CR-101+), dispatch & collect
 │   ├── notifications/whatsapp_service.dart     # wa.me deep links (Invoices, Payment Reminders, Price Approvals)
-│   ├── sync/sync_outbox.dart                   # Offline-first outbox & CloudSyncAdapter
 │   └── theme/app_theme.dart                    # Deep Teal (#0F4C5C) & Coral (#FF5733)
-├── data/
-│   ├── local/local_wholesale_repository.dart   # SharedPreferences + SyncOutbox
-│   └── firebase/firebase_sync_adapter.dart     # Phase 1 Firestore adapter template
-├── domain/entities/                            # FishLot, SaleInvoice, LedgerEntry, VehicleConsignment, AppRole, AppUser, UserSession
+├── data/firebase/                              # Firebase implementation of CloudBackend + public web config
+├── domain/entities/                            # SaleInvoice, LedgerEntry, VehicleConsignment, AppRole, AppUser, UserSession
 └── presentation/screens/
-    ├── login_screen.dart                       # Multi-tenant login + Quick Demo Sign-In
+    ├── login_screen.dart                       # Email + password sign-in, forgot password
+    ├── no_access_screen.dart                   # Login without company access
     ├── dashboard_screen.dart                   # Drill-down KPIs, Vehicle Arrivals, Salesperson Stock, Return Unsold
     ├── lr_screen.dart                          # New LR (auto LR-1001+, Date, Supplier->Origin, Item batching) + 2-level drill-down LR Reports
     ├── intake_screen.dart                      # Default "With LR" matching + "Without LR" option, Bottom Price, Box Allocation
@@ -71,6 +67,14 @@ lib/
 
 ---
 
+### Shared data rules
+- Access is enforced by `firestore.rules`, not by the app. Change both together and run the rule tests. Deploying the site does **not** publish the rules.
+- A bill, its stock deduction and its ledger entry are one atomic batch. Bills and ledger entries can never be edited or deleted.
+- Each person has their own bill series (`MF-<billCode>-<n>`), so offline phones cannot clash. A refused bill stays on the device for review.
+- Purchase cost is stored in `itemCosts`, readable only with View Accounts or Accept Vehicles.
+
+---
+
 ## 5. Verification & Build Commands
 ```bash
 cd "/Users/sameer/Documents/MeenFlow"
@@ -78,3 +82,13 @@ flutter analyze
 flutter test
 flutter build web --release --no-tree-shake-icons
 ```
+
+Access rule tests and a full local run (needs Java and `npm install` in `firestore_tests`):
+```bash
+cd firestore_tests
+npm test                 # rule tests; stop `npm run emulators` first
+npm run emulators        # keep running, then in another terminal:
+npm run seed
+flutter build web --release --no-tree-shake-icons --dart-define=USE_EMULATORS=true
+```
+Reloading a release build signs you out with the emulators only; the plugin restores sessions before the emulator is connected.

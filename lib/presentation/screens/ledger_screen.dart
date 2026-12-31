@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/auth/auth_service.dart';
 import '../../core/market/masters_service.dart';
 import '../../core/notifications/whatsapp_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/local/local_wholesale_repository.dart';
+import '../../core/market/billing_service.dart';
 import '../../domain/entities/ledger_entry.dart';
 
 class LedgerScreen extends StatefulWidget {
@@ -56,9 +55,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     }
     _saving = true;
     try {
-      await context.read<LocalWholesaleRepository>().addLedgerPayment(
-            tenantId: context.read<AuthService>().session?.tenantId ??
-                'demo-harbor-01',
+      await context.read<BillingService>().addLedgerPayment(
             partyName: party,
             partyType: LedgerPartyType.customer,
             amount: amount,
@@ -83,7 +80,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     final masters = context.read<MastersService>();
     final seen = <String>{};
     return [
-      ...context.read<LocalWholesaleRepository>().customerBalances.keys,
+      ...context.read<BillingService>().customerBalances.keys,
       for (final m in masters.mainCustomers) ...[
         m.name,
         for (final s in masters.subCustomers)
@@ -94,7 +91,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<LocalWholesaleRepository>();
+    final repo = context.watch<BillingService>();
     final masters = context.watch<MastersService>();
     final dues = repo.customerBalances.entries
         .where((e) => e.value.abs() >= 0.01)

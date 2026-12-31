@@ -1,88 +1,87 @@
-import 'dart:convert';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/entities/user_session.dart';
+import '../cloud/cloud_backend.dart';
 
-/// Cloud-agnostic authentication service with offline session persistence.
+enum AuthStatus {
+  /// Checking for a saved sign-in, or for this person's company access.
+  loading,
+  signedOut,
+
+  /// The login exists, but no company has given it access (or it was removed).
+  noAccess,
+  signedIn,
+}
+
+/// Follows the signed-in person and their company membership.
 class AuthService extends ChangeNotifier {
-  static const _sessionKey = 'meenflow_session_v1';
-  static const _companyKey = 'meenflow_company_name_v1';
-  static const defaultCompanyName = 'NKK Fish Comission Agents';
+  final CloudBackend _backend;
 
+  /// Called when company data becomes available or must be let go.
+  final void Function(UserSession? session) _onSession;
+
+  StreamSubscription<CloudUser?>? _userSub;
+  StreamSubscription<Map<String, dynamic>?>? _memberSub;
+  AuthStatus _status = AuthStatus.loading;
   UserSession? _session;
+  String _email = '';
+
+  AuthService(this._backend, this._onSession) {
+    _userSub = _backend.userChanges.listen(_onUser);
+  }
+
+  AuthStatus get status => _status;
   UserSession? get session => _session;
-  bool get isAuthenticated => _session != null;
 
-  String _companyName = defaultCompanyName;
+  /// Email of the current login, even when it has no company access.
+  String get email => _email;
 
-  /// Last company name saved on this device; pre-fills the login screen.
-  String get companyName => _companyName;
+  void _onUser(CloudUser? user) {
+    _memberSub?.cancel();
+    _memberSub = null;
+    _email = user?.email ?? '';
+    _set(user == null ? AuthStatus.signedOut : AuthStatus.loading, null);
+    if (user == null) return;
+    _memberSub = _backend.watchMember(user.uid).listen((member) {
+      if (member == null || member['active'] != true) {
+        _set(AuthStatus.noAccess, null);
+        return;
+      }
+      final companyId = member['companyId'] as String;
+      if (_session?.companyId == companyId) return;
+      _set(
+          AuthStatus.signedIn,
+          UserSession(
+              userId: user.uid, email: user.email, companyId: companyId));
+    }, onError: (Object e) {
+      debugPrint('Cannot read company access: $e');
+      _set(AuthStatus.noAccess, null);
+    });
+  }
 
-  Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    _companyName = prefs.getString(_companyKey) ?? defaultCompanyName;
-    final raw = prefs.getString(_sessionKey);
-    if (raw != null) {
-      _session = UserSession.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      notifyListeners();
+  void _set(AuthStatus status, UserSession? session) {
+    if (!identical(session, _session)) {
+      _session = session;
+      _onSession(session);
     }
-  }
-
-  Future<void> signIn({
-    required String userId,
-    required String businessName,
-    required String email,
-    required String password,
-    required String role,
-    required String roleId,
-  }) async {
-    if (email.trim().isEmpty || password.trim().length < 4) {
-      throw ArgumentError('Enter a valid email and password (min 4 chars).');
-    }
-
-    final tenantSlug = businessName
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-
-    _session = UserSession(
-      userId: userId,
-      tenantId: tenantSlug.isEmpty ? 'demo-harbor-01' : tenantSlug,
-      businessName: businessName.trim().isEmpty
-          ? 'Demo Harbor Wholesale'
-          : businessName.trim(),
-      email: email.trim(),
-      role: role,
-      roleId: roleId,
-    );
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_sessionKey, jsonEncode(_session!.toJson()));
+    _status = status;
     notifyListeners();
   }
 
-  Future<void> updateBusinessName(String name) async {
-    if (_session == null || name.trim().isEmpty) return;
-    _session = UserSession(
-      userId: _session!.userId,
-      tenantId: _session!.tenantId,
-      businessName: name.trim(),
-      email: _session!.email,
-      role: _session!.role,
-      roleId: _session!.roleId,
-    );
-    _companyName = name.trim();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_companyKey, _companyName);
-    await prefs.setString(_sessionKey, jsonEncode(_session!.toJson()));
-    notifyListeners();
-  }
+  Future<void> signIn(String email, String password) =>
+      _backend.signIn(email.trim(), password);
 
-  Future<void> signOut() async {
-    _session = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_sessionKey);
-    notifyListeners();
+  Future<void> signOut() => _backend.signOut();
+
+  Future<void> sendPasswordReset(String email) =>
+      _backend.sendPasswordReset(email.trim());
+
+  @override
+  void dispose() {
+    _userSub?.cancel();
+    _memberSub?.cancel();
+    super.dispose();
   }
 }

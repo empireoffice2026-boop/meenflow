@@ -1,9 +1,8 @@
+/// A saved bill. The invoice number is also its id, so it can exist only once.
 class SaleInvoice {
-  final String id;
-  final String tenantId;
   final String invoiceNumber;
   final String customerName;
-  final String lotId;
+  final String lotId; // Consignment fish item the boxes came from
   final String species;
   final double weightKg;
   final int cratesIssued;
@@ -12,11 +11,10 @@ class SaleInvoice {
   final double paidAmount;
   final String paymentMode; // 'Cash', 'UPI', 'Credit'
   final DateTime createdAt;
-  final bool isSynced;
+  final String sellerId;
+  final String allocationId;
 
   const SaleInvoice({
-    required this.id,
-    required this.tenantId,
     required this.invoiceNumber,
     required this.customerName,
     required this.lotId,
@@ -28,31 +26,13 @@ class SaleInvoice {
     required this.paidAmount,
     required this.paymentMode,
     required this.createdAt,
-    this.isSynced = false,
+    this.sellerId = '',
+    this.allocationId = '',
   });
 
   double get balanceDue => (totalAmount - paidAmount).clamp(0, double.infinity);
 
-  SaleInvoice copyWith({bool? isSynced}) => SaleInvoice(
-        id: id,
-        tenantId: tenantId,
-        invoiceNumber: invoiceNumber,
-        customerName: customerName,
-        lotId: lotId,
-        species: species,
-        weightKg: weightKg,
-        cratesIssued: cratesIssued,
-        ratePerKg: ratePerKg,
-        totalAmount: totalAmount,
-        paidAmount: paidAmount,
-        paymentMode: paymentMode,
-        createdAt: createdAt,
-        isSynced: isSynced ?? this.isSynced,
-      );
-
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'tenantId': tenantId,
         'invoiceNumber': invoiceNumber,
         'customerName': customerName,
         'lotId': lotId,
@@ -64,12 +44,11 @@ class SaleInvoice {
         'paidAmount': paidAmount,
         'paymentMode': paymentMode,
         'createdAt': createdAt.toIso8601String(),
-        'isSynced': isSynced,
+        'sellerId': sellerId,
+        'allocationId': allocationId,
       };
 
   factory SaleInvoice.fromJson(Map<String, dynamic> json) => SaleInvoice(
-        id: json['id'] as String,
-        tenantId: json['tenantId'] as String,
         invoiceNumber: json['invoiceNumber'] as String,
         customerName: json['customerName'] as String,
         lotId: json['lotId'] as String,
@@ -81,6 +60,7 @@ class SaleInvoice {
         paidAmount: (json['paidAmount'] as num).toDouble(),
         paymentMode: json['paymentMode'] as String,
         createdAt: DateTime.parse(json['createdAt'] as String),
-        isSynced: json['isSynced'] as bool? ?? false,
+        sellerId: json['sellerId'] as String? ?? '',
+        allocationId: json['allocationId'] as String? ?? '',
       );
 }

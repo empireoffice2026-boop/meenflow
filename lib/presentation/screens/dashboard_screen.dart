@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/auth/current_access.dart';
 import '../../core/market/market_operations_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../data/local/local_wholesale_repository.dart';
+import '../../core/market/billing_service.dart';
 import '../../domain/entities/role_user.dart';
 import '../../domain/entities/vehicle_consignment.dart';
 import '../app_tab.dart';
@@ -16,7 +16,7 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<LocalWholesaleRepository>();
+    final repo = context.watch<BillingService>();
     final market = context.watch<MarketOperationsService>();
     final access = context.watchAccess();
     final canIntake = access.can(AppPermission.acceptVehicles);

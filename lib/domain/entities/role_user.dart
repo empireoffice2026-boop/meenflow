@@ -12,6 +12,15 @@ enum AppPermission {
 }
 
 class AppRole {
+  static const ownerId = 'role-owner';
+
+  /// Always present and cannot be edited.
+  static final owner = AppRole(
+    id: ownerId,
+    name: 'Owner / Admin',
+    permissions: AppPermission.values.toSet(),
+  );
+
   final String id;
   final String name;
   final Set<AppPermission> permissions;
@@ -25,52 +34,54 @@ class AppRole {
   bool has(AppPermission p) => permissions.contains(p);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
         'name': name,
         'permissions': permissions.map((e) => e.name).toList(),
       };
 
-  factory AppRole.fromJson(Map<String, dynamic> json) => AppRole(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        permissions: (json['permissions'] as List)
-            .map((e) => AppPermission.values.byName(e as String))
-            .toSet(),
-      );
+  factory AppRole.fromJson(Map<String, dynamic> json) {
+    final names = (json['permissions'] as List).toSet();
+    return AppRole(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      permissions:
+          AppPermission.values.where((p) => names.contains(p.name)).toSet(),
+    );
+  }
 }
 
 class AppUser {
   final String id;
   final String name;
   final String email;
-  final String password;
   final String roleId;
+
+  /// Marks this person's own bill series: 'R' gives MF-R-1001.
+  final String billCode;
   final bool isActive;
 
   const AppUser({
     required this.id,
     required this.name,
     required this.email,
-    required this.password,
     required this.roleId,
+    required this.billCode,
     this.isActive = true,
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
         'name': name,
         'email': email,
-        'password': password,
         'roleId': roleId,
-        'isActive': isActive,
+        'billCode': billCode,
+        'active': isActive,
       };
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
         id: json['id'] as String,
         name: json['name'] as String,
         email: json['email'] as String,
-        password: json['password'] as String,
         roleId: json['roleId'] as String,
-        isActive: json['isActive'] as bool? ?? true,
+        billCode: json['billCode'] as String,
+        isActive: json['active'] as bool? ?? false,
       );
 }
