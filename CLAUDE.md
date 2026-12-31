@@ -41,6 +41,7 @@ lib/
 │   │   ├── cloud_backend.dart                  # Interfaces: CloudBackend, RecordStore, RecordWrite
 │   │   ├── cloud_service.dart                  # Base class mirroring shared collections
 │   │   └── write_queue.dart                    # Background sending; keeps bills until the server accepts them
+│   ├── export/                                 # Owner's CSV copies of bills, balances, ledger (read from the server)
 │   ├── connectivity/connectivity_service.dart  # Network monitor
 │   ├── market/
 │   │   ├── market_operations_service.dart      # LR/Vehicle consignments, box allocations, bottom price, unsold return

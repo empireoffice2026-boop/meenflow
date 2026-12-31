@@ -8,6 +8,21 @@ import '../cloud/cloud_backend.dart';
 import '../cloud/cloud_service.dart';
 import '../cloud/write_queue.dart';
 
+/// Outstanding amount per customer: credit bills minus payments received.
+/// Negative means the customer has paid in advance.
+Map<String, double> customerBalancesOf(Iterable<LedgerEntry> oldestFirst) {
+  final names = <String, String>{};
+  final totals = <String, double>{};
+  // Oldest first, so the name used on the original bill is the one shown.
+  for (final e in oldestFirst) {
+    if (e.partyType != LedgerPartyType.customer) continue;
+    final key = e.partyName.trim().toLowerCase();
+    names.putIfAbsent(key, () => e.partyName.trim());
+    totals[key] = (totals[key] ?? 0) + e.debitAmount - e.creditAmount;
+  }
+  return {for (final k in totals.keys) names[k]!: totals[k]!};
+}
+
 /// Bills, payments and customer balances.
 class BillingService extends CloudService {
   static const _invoicesCol = 'invoices';
@@ -50,20 +65,8 @@ class BillingService extends CloudService {
   ({String uid, String billCode}) get _me =>
       _seller ?? (throw StateError('Still loading your account. Try again.'));
 
-  /// Outstanding amount per customer: credit bills minus payments received.
-  /// Negative means the customer has paid in advance.
-  Map<String, double> get customerBalances {
-    final names = <String, String>{};
-    final totals = <String, double>{};
-    // Oldest first, so the name used on the original bill is the one shown.
-    for (final e in _ledgerEntries.reversed) {
-      if (e.partyType != LedgerPartyType.customer) continue;
-      final key = e.partyName.trim().toLowerCase();
-      names.putIfAbsent(key, () => e.partyName.trim());
-      totals[key] = (totals[key] ?? 0) + e.debitAmount - e.creditAmount;
-    }
-    return {for (final k in totals.keys) names[k]!: totals[k]!};
-  }
+  Map<String, double> get customerBalances =>
+      customerBalancesOf(_ledgerEntries.reversed);
 
   /// Next number in the signed-in person's own series. Each person has their
   /// own, so phones without internet cannot pick the same number.

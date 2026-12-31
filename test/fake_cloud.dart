@@ -157,6 +157,17 @@ class FakePhone implements CloudBackend, RecordStore {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> fetchAllFromServer(
+      String collection) async {
+    if (!_online) throw StateError('offline');
+    return [
+      for (final e in server.docs.entries)
+        if (e.key.startsWith('$collection/'))
+          {...e.value, 'id': e.key.substring(collection.length + 1)}
+    ];
+  }
+
+  @override
   Future<void> waitForPendingWrites() async {}
 
   @override

@@ -61,6 +61,10 @@ abstract class RecordStore {
   /// Reads one record from the server, never from the local cache.
   Future<Map<String, dynamic>?> fetchFromServer(String collection, String id);
 
+  /// Reads every saved record of a collection. Fails when the server cannot be
+  /// reached or some are missing. Changes not yet accepted are left out.
+  Future<List<Map<String, dynamic>>> fetchAllFromServer(String collection);
+
   /// Completes once writes left over from an earlier run have been answered.
   Future<void> waitForPendingWrites();
 }

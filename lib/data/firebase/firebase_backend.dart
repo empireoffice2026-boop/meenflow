@@ -121,13 +121,17 @@ class FirestoreRecordStore implements RecordStore {
             if (s.exists) {...s.data()!, 'id': s.id}
           ]);
     }
-    final Query<Map<String, dynamic>> query = collection == RecordStore.members
-        ? _db.collection('members').where('companyId', isEqualTo: companyId)
-        : _db.collection('companies/$companyId/$collection');
-    return query
-        .snapshots()
-        .map((s) => s.docs.map((d) => {...d.data(), 'id': d.id}).toList());
+    return _query(collection).snapshots().map((s) => _records(s.docs));
   }
+
+  Query<Map<String, dynamic>> _query(String collection) =>
+      collection == RecordStore.members
+          ? _db.collection('members').where('companyId', isEqualTo: companyId)
+          : _db.collection('companies/$companyId/$collection');
+
+  static List<Map<String, dynamic>> _records(
+          List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) =>
+      docs.map((d) => {...d.data(), 'id': d.id}).toList();
 
   @override
   Future<void> commit(List<RecordWrite> writes) async {
@@ -169,6 +173,22 @@ class FirestoreRecordStore implements RecordStore {
     final snap =
         await _doc(collection, id).get(const GetOptions(source: Source.server));
     return snap.data();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchAllFromServer(
+      String collection) async {
+    final query = _query(collection);
+    // While a screen watches the same records, a server read can be answered
+    // from this device. The count always comes from the server, so it proves
+    // that we are connected and that nothing is missing.
+    final expected = (await query.count().get()).count ?? 0;
+    final snap = await query.get(const GetOptions(source: Source.server));
+    final saved = snap.docs.where((d) => !d.metadata.hasPendingWrites).toList();
+    if (saved.length < expected) {
+      throw StateError('Received ${saved.length} of $expected $collection.');
+    }
+    return _records(saved);
   }
 
   @override

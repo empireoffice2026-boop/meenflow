@@ -5,6 +5,7 @@ import '../../core/auth/current_access.dart';
 import '../../core/auth/user_directory_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/role_user.dart';
+import '../widgets/export_data_card.dart';
 
 class UsersRolesScreen extends StatefulWidget {
   const UsersRolesScreen({super.key});
@@ -157,6 +158,10 @@ class _UsersRolesScreenState extends State<UsersRolesScreen> {
               ),
             ),
           ),
+          if (isOwner) ...[
+            const SizedBox(height: 16),
+            const ExportDataCard(),
+          ],
           const SizedBox(height: 16),
           Card(
             child: Padding(
