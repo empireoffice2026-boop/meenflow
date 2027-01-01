@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/ledger_entry.dart';
+import '../../domain/entities/lr_entry.dart';
 import '../../domain/entities/sale_invoice.dart';
 import '../../domain/entities/vehicle_consignment.dart';
 import '../cloud/cloud_backend.dart';
@@ -29,11 +30,11 @@ class BillingService extends CloudService {
   void startWatching() {
     watchList(
         _invoicesCol,
-        (r) => _invoices = r.map(SaleInvoice.fromJson).toList()
+        (r) => _invoices = parseAll(r, SaleInvoice.fromJson)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
     watchList(
         _ledgerCol,
-        (r) => _ledgerEntries = r.map(LedgerEntry.fromJson).toList()
+        (r) => _ledgerEntries = parseAll(r, LedgerEntry.fromJson)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt)));
   }
 
@@ -63,6 +64,28 @@ class BillingService extends CloudService {
       totals[key] = (totals[key] ?? 0) + e.debitAmount - e.creditAmount;
     }
     return {for (final k in totals.keys) names[k]!: totals[k]!};
+  }
+
+  /// What one customer owes, ignoring name case.
+  double balanceOf(String customer) {
+    final key = customer.trim().toLowerCase();
+    return _ledgerEntries
+        .where((e) =>
+            e.partyType == LedgerPartyType.customer &&
+            e.partyName.trim().toLowerCase() == key)
+        .fold(0, (sum, e) => sum + e.debitAmount - e.creditAmount);
+  }
+
+  /// Bills or payments exist for this customer or one of its sub-customers.
+  bool hasHistory(String customer) {
+    final name = customer.trim().toLowerCase();
+    bool same(String label) {
+      final l = label.trim().toLowerCase();
+      return l == name || l.startsWith('$name → ');
+    }
+
+    return _invoices.any((i) => same(i.customerName)) ||
+        _ledgerEntries.any((e) => same(e.partyName));
   }
 
   /// Next number in the signed-in person's own series. Each person has their
@@ -95,6 +118,8 @@ class BillingService extends CloudService {
     required double ratePerKg,
     required String paymentMode,
     double advance = 0,
+    String boxType = defaultBoxType,
+    bool boxesTaken = false,
   }) async {
     if (boxes < 0 || boxes > allocation.availableBoxes) {
       throw StateError('Only ${allocation.availableBoxes} boxes available.');
@@ -112,6 +137,8 @@ class BillingService extends CloudService {
       species: allocation.species,
       weightKg: weightKg,
       cratesIssued: boxes,
+      boxType: boxType,
+      boxesTaken: boxesTaken ? boxes : 0,
       ratePerKg: ratePerKg,
       totalAmount: total,
       paidAmount: paid,
@@ -183,6 +210,7 @@ class BillingService extends CloudService {
     required LedgerPartyType partyType,
     required double amount,
     required String note,
+    String? mainCustomerId,
   }) async {
     final id = _uuid.v4();
     final opId = _uuid.v4();
@@ -205,6 +233,8 @@ class BillingService extends CloudService {
           ).toJson(),
           'opId': opId,
           'createdBy': _me.uid,
+          // Proves a collector's customer is in their own location.
+          if (mainCustomerId != null) 'mainCustomerId': mainCustomerId,
         }),
       ],
     ));

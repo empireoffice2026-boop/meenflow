@@ -43,29 +43,47 @@ lib/
 │   │   └── write_queue.dart                    # Background sending; keeps bills until the server accepts them
 │   ├── connectivity/connectivity_service.dart  # Network monitor
 │   ├── market/
-│   │   ├── market_operations_service.dart      # LR/Vehicle consignments, box allocations, bottom price, unsold return
+│   │   ├── market_operations_service.dart      # LRs (not stock), intake into lots, allocations, bottom price, unsold return
 │   │   ├── billing_service.dart                # Bills (MF-R-1001 per person), payments, balances
 │   │   ├── masters_service.dart                # Fish Items, Suppliers, Origins, Main Customers, Sub-Customers
-│   │   └── crate_service.dart                  # Numbered crates (auto CR-101+), dispatch & collect
+│   │   └── crate_service.dart                  # Fish boxes coming back (boxMoves), numbered crates (auto CR-101+), supplier boxes
 │   ├── notifications/whatsapp_service.dart     # wa.me deep links (Invoices, Payment Reminders, Price Approvals)
-│   └── theme/app_theme.dart                    # Deep Teal (#0F4C5C) & Coral (#FF5733)
+│   ├── print/                                  # Printed bills and statements (web)
+│   └── theme/app_theme.dart                    # Colours taken from the logo: Deep Teal (#10555D) & Coral (#FD5535)
 ├── data/firebase/                              # Firebase implementation of CloudBackend + public web config
-├── domain/entities/                            # SaleInvoice, LedgerEntry, VehicleConsignment, AppRole, AppUser, UserSession
+├── domain/entities/                            # SaleInvoice, LedgerEntry, LrEntry, VehicleConsignment, BoxMove (who has boxes), AppRole, AppUser
+├── presentation/widgets/                       # ui_kit.dart = shared building blocks (FormAndList, FormCard, FieldPair, PickField, SearchList, dialogs)
 └── presentation/screens/
     ├── login_screen.dart                       # Email + password sign-in, forgot password
     ├── no_access_screen.dart                   # Login without company access
     ├── dashboard_screen.dart                   # Drill-down KPIs, Vehicle Arrivals, Salesperson Stock, Return Unsold
-    ├── lr_screen.dart                          # New LR (auto LR-1001+, Date, Supplier->Origin, Item batching) + 2-level drill-down LR Reports
+    ├── lr_screen.dart                          # New LR (auto LR-1001+), edit/delete until received + drill-down LR Reports
     ├── intake_screen.dart                      # Default "With LR" matching + "Without LR" option, Bottom Price, Box Allocation
     ├── sales_screen.dart                       # Main Customer -> Sub-Customer -> Item -> Weight -> Rate, Bottom Price guard, WhatsApp Invoice
-    ├── masters_screen.dart                     # 5 tabs (Fish Items, Suppliers, Origins, Main Customers, Sub-Customers) with Edit & Guarded Delete
-    ├── crates_screen.dart                      # Auto CR- generation, All/Available/Dispatched filters, Dispatch & Collect
+    ├── masters_screen.dart                     # 6 tabs (Fish Items, Suppliers, Origins, Locations, Main Customers, Sub-Customers) with Edit & Guarded Delete
+    ├── crates_screen.dart                      # 3 tabs: Fish Boxes (who has how many, Collect), Numbered Crates, Supplier Boxes
+    ├── collection_screen.dart                  # A payment collector's customers and dues, by location
     ├── ledger_screen.dart                      # New Payment + Ledger Reports + WhatsApp Payment Reminders
     ├── users_roles_screen.dart                 # Company Settings + Micro-level Roles & Users
     └── procedure_chart_screen.dart             # Desktop QuickBooks-style flowchart + Mobile vertical pipeline
 ```
 
 ---
+
+### Market workflow (one role per job)
+1. `createLR`: LRs are typed in from WhatsApp (`lrs`). An LR is **not** stock.
+2. `acceptVehicles`: intake counts and ticks each LR line, or receives without an LR. This creates a `consignments` record with the **same id as the LR**, so an LR is received only once and is then locked. Supplier box codes go to `supplierBoxes`.
+3. Every LR line is its own lot ("Neymeen 22kg • LR-1001 • 31 Dec"). Masters only hold the plain fish name; lots keep it in `fish`.
+4. `allocateBoxes` / `setBottomPrice`: share lots with salespeople and fix the lowest price.
+5. `manageCrates`: give numbered crates to a salesperson (and customer), collect them, return supplier boxes, collect fish boxes.
+6. `manageCustomers` is the office: only it adds customers. Every main customer needs a location (`locations`: name + `collectorIds`); sub-customers follow their main customer.
+7. `collectPayments`: a collector sees only customers in their own locations and records payments there (`collection_screen.dart`). The payment carries `mainCustomerId` so the rules can check the location.
+
+### Boxes follow the fish
+- Every LR line / lot has a `boxType` (Crate, Thermocol or a typed one). Records without it count as Crate.
+- Allocating moves the boxes to the salesperson. On the bill, "Customer is taking the boxes" saves `boxesTaken`; otherwise the empties stay with the salesperson.
+- `boxMoves` records boxes coming back: the box keeper collects for the company, a salesperson only from customers into their own count.
+- Nobody stores a balance: `boxHoldings()` in `box_move.dart` works out who has what from allocations, bills and moves.
 
 ### Shared data rules
 - Access is enforced by `firestore.rules`, not by the app. Change both together and run the rule tests. Deploying the site does **not** publish the rules.
@@ -82,6 +100,7 @@ flutter analyze
 flutter test
 flutter build web --release --no-tree-shake-icons
 ```
+`test/app_driver.dart` holds the shared helpers; `layout_test.dart` opens every tab of every job at 5 screen sizes.
 
 Access rule tests and a full local run (needs Java and `npm install` in `firestore_tests`):
 ```bash

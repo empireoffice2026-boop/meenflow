@@ -52,6 +52,12 @@ class FakeServer {
           docs.containsKey('invoices/${w.id}')) {
         throw const WriteRejected('number used');
       }
+      // An LR is received once and locked after that.
+      if (w.op != 'update' &&
+          (w.collection == 'consignments' || w.collection == 'lrs') &&
+          docs.containsKey('consignments/${w.id}')) {
+        throw const WriteRejected('already received');
+      }
       if (w.collection == 'members' && refuseMembers) {
         throw const WriteRejected('no permission');
       }
@@ -242,7 +248,7 @@ FakeServer demoServer() {
     'company/nkk': {'name': 'Test Fish Co'},
     'roles/role-sales': {
       'name': 'Salesperson',
-      'permissions': ['createSales', 'manageCustomers'],
+      'permissions': ['createSales'],
     },
     'consignments/v1': {
       'lrNumber': 'LR-1001',

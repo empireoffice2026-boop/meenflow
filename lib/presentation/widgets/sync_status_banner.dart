@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/cloud/write_queue.dart';
 import '../../core/connectivity/connectivity_service.dart';
 import '../../core/market/billing_service.dart';
+import '../../core/theme/app_theme.dart';
+import 'ui_kit.dart';
 
 /// Subtle status bar that only appears when offline, sending, or when the
 /// server refused something a person must look at.
@@ -21,7 +23,7 @@ class SyncStatusBanner extends StatelessWidget {
       children: [
         if (refused > 0)
           _bar(
-            color: Colors.red.shade700,
+            color: AppTheme.dueText,
             icon: Icons.error_outline,
             text: '$refused not accepted • Tap to review',
             onTap: () => showDialog<void>(
@@ -31,14 +33,14 @@ class SyncStatusBanner extends StatelessWidget {
           ),
         if (queue.lastError != null)
           _bar(
-            color: Colors.red.shade700,
+            color: AppTheme.dueText,
             icon: Icons.undo,
             text: '${queue.lastError} • Tap to close',
             onTap: queue.clearLastError,
           ),
         if (!isOnline)
           _bar(
-            color: Colors.amber.shade800,
+            color: const Color(0xFF8A5A00),
             icon: Icons.cloud_off,
             text: pending == 0
                 ? 'No internet connection'
@@ -46,9 +48,9 @@ class SyncStatusBanner extends StatelessWidget {
           )
         else if (pending > 0)
           _bar(
-            color: Colors.blueGrey.shade700,
+            color: AppTheme.deepTeal,
             icon: Icons.sync,
-            text: 'Sending $pending updates...',
+            text: 'Sending ${counted(pending, 'update')}...',
           ),
       ],
     );
@@ -113,23 +115,13 @@ class _RefusedDialogState extends State<_RefusedDialog> {
 
   Future<void> _discard(UnsentRecord record) async {
     final queue = context.read<WriteQueue>();
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete this record?'),
-        content: Text('${record.title}\n\nIt was never saved for the company '
-            'and cannot be brought back.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Keep')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (sure == true) await queue.discard(record);
+    final sure = await confirm(context,
+        title: 'Delete this record?',
+        text: '${record.title}\n\nIt was never saved for the company '
+            'and cannot be brought back.',
+        yes: 'Delete',
+        no: 'Keep');
+    if (sure) await queue.discard(record);
   }
 
   @override
@@ -161,7 +153,7 @@ class _RefusedDialogState extends State<_RefusedDialog> {
               const SizedBox(height: 8),
             ],
             if (_message != null)
-              Text(_message!, style: const TextStyle(color: Colors.red)),
+              Text(_message!, style: const TextStyle(color: AppTheme.dueText)),
           ],
         ),
       ),

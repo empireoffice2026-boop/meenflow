@@ -1,9 +1,12 @@
 enum AppPermission {
+  createLR('Enter LR'),
   acceptVehicles('Accept Vehicle Intake'),
   allocateBoxes('Allocate Boxes to Salespeople'),
   setBottomPrice('Set Bottom Prices'),
+  manageCrates('Give & Collect Boxes'),
   createSales('Create Cash & Credit Sales'),
-  manageCustomers('Manage Main & Sub Customers'),
+  manageCustomers('Office: Customers & Masters'),
+  collectPayments('Collect Payments (own locations)'),
   viewAccounts('View Profit, Commission & Accounts'),
   manageUsers('Manage Roles & Users');
 

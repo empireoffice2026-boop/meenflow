@@ -11,7 +11,7 @@ import 'cloud_backend.dart';
 class UnsentRecord {
   /// Also stored on the main record, to recognise it on the server.
   final String opId;
-  final String kind; // 'bill', 'payment' or 'intake'
+  final String kind; // 'bill', 'payment', 'LR' or 'intake'
   final String title;
   final String collection;
   final String id;
@@ -185,6 +185,8 @@ class WriteQueue extends ChangeNotifier {
       _unsent[record.opId] = record.withError(switch (record.kind) {
         'bill' =>
           'Not enough boxes left for this bill, or its number was already used.',
+        'intake' =>
+          'The server did not accept this intake. Check if the LR was already received on another phone.',
         _ => 'The server did not accept this ${record.kind}.',
       });
       await _persist();

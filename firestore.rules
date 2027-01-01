@@ -79,15 +79,66 @@ service cloud.firestore {
           && mayGrant(cid, request.resource.data.permissions);
       }
 
-      // Lists edited in Masters and Crates.
+      // Lists edited in Masters.
       match /{list}/{id} {
         function isList() {
-          return list in ['suppliers', 'items', 'origins', 'mainCustomers',
-                          'subCustomers', 'crates'];
+          return list in ['suppliers', 'items', 'origins', 'locations',
+                          'mainCustomers', 'subCustomers'];
         }
         allow read: if isList() && active(cid);
         allow write: if isList()
           && (can(cid, 'manageCustomers') || can(cid, 'viewAccounts'));
+      }
+
+      match /crates/{id} {
+        allow read: if active(cid);
+        allow write: if can(cid, 'manageCrates');
+      }
+
+      // Fish boxes coming back. The box keeper takes them for the company; a
+      // salesperson only from customers, into their own count.
+      match /boxMoves/{id} {
+        function d() { return request.resource.data; }
+        allow read: if active(cid);
+        allow create: if d().boxes is int && d().boxes > 0
+          && d().boxType is string && d().boxType.size() > 0
+          && d().fromKind in ['customer', 'salesperson']
+          && d().from is string && d().from.size() > 0
+          && d().createdBy == request.auth.uid
+          && ((can(cid, 'manageCrates') && d().to == '')
+              || (can(cid, 'createSales') && d().fromKind == 'customer'
+                  && d().to == request.auth.uid));
+        // A collection entered by mistake.
+        allow delete: if can(cid, 'manageCrates');
+      }
+
+      // Boxes that go back to a supplier: counted at intake, returned later.
+      match /supplierBoxes/{id} {
+        allow read: if active(cid);
+        allow create: if can(cid, 'acceptVehicles')
+          && request.resource.data.code is string
+          && request.resource.data.code.size() > 0
+          && request.resource.data.boxes is int
+          && request.resource.data.boxes > 0
+          && request.resource.data.returnedBoxes == 0;
+        allow update: if can(cid, 'manageCrates')
+          && changed().hasOnly(['returnedBoxes', 'returnedAt'])
+          && request.resource.data.returnedBoxes is int
+          && request.resource.data.returnedBoxes >= 0
+          && request.resource.data.returnedBoxes <= resource.data.boxes;
+      }
+
+      // An LR is not stock. Intake receives it by creating a consignment with
+      // the same id, which works only once and locks the LR.
+      match /lrs/{id} {
+        allow read: if active(cid);
+        allow create, update: if can(cid, 'createLR')
+          && !had('consignments', id)
+          && request.resource.data.lrNumber is string
+          && request.resource.data.lrNumber.size() > 0
+          && request.resource.data.lines is list
+          && request.resource.data.lines.size() > 0;
+        allow delete: if can(cid, 'createLR') && !had('consignments', id);
       }
 
       // Purchase cost is kept apart from the stock everyone can see.
@@ -167,6 +218,8 @@ service cloud.firestore {
           && d().invoiceNumber == number
           && d().weightKg > 0 && d().ratePerKg > 0
           && d().cratesIssued is int && d().cratesIssued >= 0
+          && d().get('boxesTaken', 0) is int && d().get('boxesTaken', 0) >= 0
+          && d().get('boxesTaken', 0) <= d().cratesIssued
           && near(d().totalAmount, d().weightKg * d().ratePerKg)
           && d().paidAmount >= 0 && balance() > -0.001
           && docAfter('allocations', d().allocationId).lastInvoice == number
@@ -182,6 +235,15 @@ service cloud.firestore {
             && (can(cid, 'manageCustomers') || can(cid, 'viewAccounts'))
             && d().creditAmount > 0 && d().debitAmount == 0;
         }
+        // Collectors: only for customers in a location given to them.
+        function isCollection() {
+          let main = doc('mainCustomers', d().mainCustomerId);
+          return !id.matches('bill-.*')
+            && can(cid, 'collectPayments')
+            && d().creditAmount > 0 && d().debitAmount == 0
+            && d().partyName.lower().split(' → ')[0] == main.name.lower()
+            && request.auth.uid in doc('locations', main.locationId).collectorIds;
+        }
         function isBill() {
           let inv = docAfter('invoices', d().invoiceNumber);
           return id == 'bill-' + d().invoiceNumber
@@ -193,7 +255,7 @@ service cloud.firestore {
         }
         allow read: if active(cid);
         allow create: if d().createdBy == request.auth.uid
-          && (isPayment() || isBill());
+          && (isPayment() || isBill() || isCollection());
       }
     }
   }

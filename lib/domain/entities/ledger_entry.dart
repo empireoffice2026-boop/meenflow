@@ -9,6 +9,9 @@ class LedgerEntry {
   final String note;
   final DateTime createdAt;
 
+  /// Who saved it. Written by the billing service.
+  final String createdBy;
+
   const LedgerEntry({
     required this.id,
     required this.partyName,
@@ -17,6 +20,7 @@ class LedgerEntry {
     required this.creditAmount,
     required this.note,
     required this.createdAt,
+    this.createdBy = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -36,5 +40,6 @@ class LedgerEntry {
         creditAmount: (json['creditAmount'] as num).toDouble(),
         note: json['note'] as String? ?? '',
         createdAt: DateTime.parse(json['createdAt'] as String),
+        createdBy: json['createdBy'] as String? ?? '',
       );
 }

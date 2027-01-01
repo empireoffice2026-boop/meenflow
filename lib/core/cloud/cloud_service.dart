@@ -9,6 +9,7 @@ import 'write_queue.dart';
 abstract class CloudService extends ChangeNotifier {
   final WriteQueue queue;
   final Map<String, StreamSubscription<Object?>> _subs = {};
+  final Map<String, Timer> _retries = {};
   RecordStore? _store;
 
   CloudService(this.queue);
@@ -27,6 +28,10 @@ abstract class CloudService extends ChangeNotifier {
       s.cancel();
     }
     _subs.clear();
+    for (final t in _retries.values) {
+      t.cancel();
+    }
+    _retries.clear();
     _store = null;
     clear();
     notifyListeners();
@@ -48,9 +53,33 @@ abstract class CloudService extends ChangeNotifier {
     }, onError: (Object e) {
       debugPrint('Cannot read $collection: $e');
       _subs.remove(collection);
+      // Access may just have changed; without this the list stays frozen.
+      _retries[collection]?.cancel();
+      _retries[collection] = Timer(const Duration(seconds: 15), () {
+        _retries.remove(collection);
+        if (isAttached) watchList(collection, apply);
+      });
     });
   }
 
+  /// Reads each record on its own, so one damaged record cannot hide the rest.
   @protected
-  void stopWatching(String collection) => _subs.remove(collection)?.cancel();
+  List<T> parseAll<T>(List<Map<String, dynamic>> records,
+      T Function(Map<String, dynamic>) parse) {
+    final result = <T>[];
+    for (final r in records) {
+      try {
+        result.add(parse(r));
+      } catch (e) {
+        debugPrint('Skipped damaged record ${r['id']}: $e');
+      }
+    }
+    return result;
+  }
+
+  @protected
+  void stopWatching(String collection) {
+    _retries.remove(collection)?.cancel();
+    _subs.remove(collection)?.cancel();
+  }
 }

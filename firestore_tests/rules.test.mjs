@@ -37,11 +37,17 @@ beforeEach(async () => {
       put('members/rashid', member('rashid', 'role-sales', 'R')),
       put('members/nizar', member('nizar', 'role-sales', 'N')),
       put('members/recv', member('recv', 'role-receiver', 'D')),
+      put('members/office', member('office', 'role-office', 'F')),
+      put('members/night', member('night', 'role-lr', 'L')),
+      put('members/keeper', member('keeper', 'role-boxes', 'K')),
       put('members/admin', member('admin', 'role-admin', 'A')),
       put('members/gone', member('gone', 'role-owner', 'G', { active: false })),
       put('members/other', member('other', 'role-owner', 'X', { companyId: 'rival' })),
-      put(`${C}/roles/role-sales`, { name: 'Sales', permissions: ['createSales', 'manageCustomers'] }),
+      put(`${C}/roles/role-sales`, { name: 'Sales', permissions: ['createSales'] }),
+      put(`${C}/roles/role-office`, { name: 'Office', permissions: ['manageCustomers'] }),
       put(`${C}/roles/role-receiver`, { name: 'Dock', permissions: ['acceptVehicles', 'allocateBoxes'] }),
+      put(`${C}/roles/role-lr`, { name: 'LR', permissions: ['createLR'] }),
+      put(`${C}/roles/role-boxes`, { name: 'Boxes', permissions: ['manageCrates'] }),
       put(`${C}/roles/role-admin`, { name: 'Admin', permissions: ['manageUsers', 'createSales'] }),
       put(`${C}/roles/role-accounts`, { name: 'Accounts', permissions: ['viewAccounts'] }),
       put(`${C}/consignments/v1`, {
@@ -121,6 +127,7 @@ test('a bill updates stock and ledger together', async () => {
   await assertSucceeds(bill('rashid', 'MF-R-1002', { paid: 24000 }));
   await assertSucceeds(bill('rashid', 'MF-R-1003', { boxes: 0 }));
   await assertSucceeds(bill('owner', 'MF-O-1001'));
+  await assertSucceeds(bill('rashid', 'MF-R-1004', { inv: { boxesTaken: 2, boxType: 'Crate' } }));
 });
 
 test('bad bills are refused', async () => {
@@ -130,6 +137,8 @@ test('bad bills are refused', async () => {
   await assertFails(bill('rashid', 'MF-R-1001', { boxes: 11 }));
   await assertFails(bill('rashid', 'MF-R-1001', { boxes: -1 }));
   await assertFails(bill('rashid', 'MF-R-1001', { sold: 1 }));
+  await assertFails(bill('rashid', 'MF-R-1001', { inv: { boxesTaken: 3 } }));
+  await assertFails(bill('rashid', 'MF-R-1001', { inv: { boxesTaken: -1 } }));
   await assertFails(bill('rashid', 'MF-R-1001', { skipLedger: true }));
   await assertFails(bill('rashid', 'MF-R-1001', { ledger: { debitAmount: 5 } }));
   await assertFails(bill('rashid', 'MF-R-1001', { inv: { totalAmount: 100 } }));
@@ -199,14 +208,122 @@ test('vehicle intake', async () => {
   await assertSucceeds(v('recv'));
 });
 
+const lr = (uid, id = 'l1', over = {}) => setDoc(doc(as(uid), `${C}/lrs/${id}`), {
+  lrNumber: 'LR-1001', lines: [{ id: 'z', fish: 'Neymeen', boxes: 5, kgPerBox: 22 }], ...over,
+});
+const receive = (uid, id = 'l1', opId = uid) => setDoc(doc(as(uid), `${C}/consignments/${id}`), {
+  opId, vehicleNumber: '', totals: { z: 5 }, allocated: { z: 0 }, bottom: { z: 0 },
+});
+
+test('only LR staff enter LRs, and a received LR is locked', async () => {
+  await assertFails(lr('rashid'));
+  await assertFails(lr('recv'));
+  await assertFails(lr('night', 'l1', { lines: [] }));
+  await assertSucceeds(lr('night'));
+  await assertSucceeds(lr('night', 'l1', { lrNumber: 'LR-1002' }));
+  await assertSucceeds(lr('night', 'l2'));
+  await assertSucceeds(deleteDoc(doc(as('night'), `${C}/lrs/l2`)));
+  await assertFails(receive('night'));
+  await assertSucceeds(receive('recv'));
+  await assertFails(lr('night'));
+  await assertFails(deleteDoc(doc(as('owner'), `${C}/lrs/l1`)));
+});
+
+test('one LR cannot be received twice', async () => {
+  await lr('night');
+  const results = await Promise.allSettled([receive('recv', 'l1', 'a'), receive('owner', 'l1', 'b')]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+});
+
+test('supplier boxes: intake counts, the box keeper returns', async () => {
+  const p = `${C}/supplierBoxes/s1`;
+  const add = (uid, over = {}) => setDoc(doc(as(uid), p), { code: 'GM', boxes: 6, returnedBoxes: 0, ...over });
+  const back = (uid, n) => updateDoc(doc(as(uid), p), { returnedBoxes: increment(n), returnedAt: 'x' });
+  await assertFails(add('keeper'));
+  await assertFails(add('recv', { boxes: 0 }));
+  await assertFails(add('recv', { code: '' }));
+  await assertSucceeds(add('recv'));
+  await assertFails(back('recv', 1));
+  await assertFails(back('keeper', 7));
+  await assertSucceeds(back('keeper', 6));
+  await assertFails(updateDoc(doc(as('keeper'), p), { boxes: 99 }));
+  await assertFails(deleteDoc(doc(as('keeper'), p)));
+});
+
+test('fish boxes: the keeper collects, a salesperson only from customers', async () => {
+  const move = (uid, id, over = {}) => setDoc(doc(as(uid), `${C}/boxMoves/${id}`), {
+    boxType: 'Crate', boxes: 2, fromKind: 'customer', from: 'metro', fromName: 'Metro',
+    to: '', createdBy: uid, createdAt: 'x', ...over,
+  });
+  await assertSucceeds(move('keeper', 'k1'));
+  await assertSucceeds(move('keeper', 'k2', { fromKind: 'salesperson', from: 'rashid' }));
+  await assertSucceeds(move('rashid', 'r1', { to: 'rashid' }));
+  await assertFails(move('rashid', 'x'));
+  await assertFails(move('rashid', 'x', { to: 'nizar' }));
+  await assertFails(move('rashid', 'x', { to: 'rashid', fromKind: 'salesperson', from: 'nizar' }));
+  await assertFails(move('recv', 'x'));
+  await assertFails(move('keeper', 'x', { boxes: 0 }));
+  await assertFails(move('keeper', 'x', { boxType: '' }));
+  await assertFails(move('keeper', 'x', { createdBy: 'owner' }));
+  await assertFails(updateDoc(doc(as('keeper'), `${C}/boxMoves/k1`), { boxes: 9 }));
+  await assertFails(deleteDoc(doc(as('rashid'), `${C}/boxMoves/r1`)));
+  await assertSucceeds(deleteDoc(doc(as('keeper'), `${C}/boxMoves/k1`)));
+});
+
+test('only the box keeper moves crates', async () => {
+  const crate = (uid) => setDoc(doc(as(uid), `${C}/crates/CR-101`), { status: 'dispatched' });
+  await assertFails(crate('rashid'));
+  await assertFails(crate('recv'));
+  await assertSucceeds(crate('keeper'));
+  await assertSucceeds(crate('owner'));
+  await assertSucceeds(getDocs(collection(as('rashid'), `${C}/crates`)));
+});
+
 test('payments', async () => {
   const pay = (uid, over = {}) => setDoc(doc(as(uid), `${C}/ledger/p1`), {
     partyName: 'Metro', debitAmount: 0, creditAmount: 100, createdBy: uid, ...over,
   });
   await assertFails(pay('recv'));
-  await assertFails(pay('rashid', { creditAmount: -5 }));
-  await assertFails(pay('rashid', { createdBy: 'owner' }));
-  await assertSucceeds(pay('rashid'));
+  await assertFails(pay('office', { creditAmount: -5 }));
+  await assertFails(pay('office', { createdBy: 'owner' }));
+  await assertSucceeds(pay('office'));
+});
+
+test('collectors take payments only in their own locations', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const put = (p, d) => setDoc(doc(ctx.firestore(), p), d);
+    await put('members/babu', member('babu', 'role-collector', 'B'));
+    await put(`${C}/roles/role-collector`, { name: 'Collector', permissions: ['collectPayments'] });
+    await put(`${C}/locations/l1`, { name: 'Aluva', collectorIds: ['babu'] });
+    await put(`${C}/locations/l2`, { name: 'Kochi', collectorIds: ['rashid'] });
+    await put(`${C}/mainCustomers/m1`, { name: 'Metro', locationId: 'l1' });
+    await put(`${C}/mainCustomers/m2`, { name: 'Harbour', locationId: 'l2' });
+    await put(`${C}/mainCustomers/m3`, { name: 'Old' });
+  });
+  let n = 0;
+  const pay = (uid, partyName, mainCustomerId, over = {}) => setDoc(doc(as(uid), `${C}/ledger/c${n++}`), {
+    partyName, mainCustomerId, debitAmount: 0, creditAmount: 100, createdBy: uid, ...over,
+  });
+  await assertSucceeds(pay('babu', 'Metro', 'm1'));
+  await assertSucceeds(pay('babu', 'metro → Shop 2', 'm1'));
+  await assertFails(pay('babu', 'Harbour', 'm2'));
+  await assertFails(pay('babu', 'Harbour', 'm1'));
+  await assertFails(pay('babu', 'Old', 'm3'));
+  await assertFails(pay('babu', 'Metro', 'none'));
+  await assertFails(pay('babu', 'Metro', 'm1', { debitAmount: 5 }));
+  await assertFails(pay('babu', 'Metro', 'm1', { createdBy: 'owner' }));
+  await assertFails(pay('recv', 'Metro', 'm1'));
+  await assertFails(updateDoc(doc(as('babu'), `${C}/locations/l2`), { collectorIds: ['babu'] }));
+  await assertFails(setDoc(doc(as('babu'), `${C}/mainCustomers/m9`), { name: 'New', locationId: 'l1' }));
+  await assertSucceeds(setDoc(doc(as('office'), `${C}/locations/l3`), { name: 'Thrissur', collectorIds: ['babu'] }));
+  await assertSucceeds(setDoc(doc(as('office'), `${C}/mainCustomers/m9`), { name: 'New', locationId: 'l3' }));
+});
+
+test('salespeople cannot add customers or take payments', async () => {
+  await assertFails(setDoc(doc(as('rashid'), `${C}/mainCustomers/m9`), { name: 'New' }));
+  await assertFails(setDoc(doc(as('rashid'), `${C}/ledger/p1`), {
+    partyName: 'Metro', debitAmount: 0, creditAmount: 100, createdBy: 'rashid',
+  }));
 });
 
 test('nobody can raise their own access', async () => {

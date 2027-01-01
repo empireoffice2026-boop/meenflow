@@ -1,5 +1,7 @@
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../domain/entities/lr_entry.dart';
+
 /// Sends formatted WhatsApp messages via wa.me deep links (Web & Android).
 class WhatsAppService {
   /// wa.me needs a country code; 10-digit numbers are treated as Indian.
@@ -11,7 +13,8 @@ class WhatsAppService {
     return digits.length == 10 ? '91$digits' : digits;
   }
 
-  static Future<void> sendMessage({
+  /// False if WhatsApp could not be opened.
+  static Future<bool> sendMessage({
     required String message,
     String? phone,
   }) async {
@@ -21,10 +24,15 @@ class WhatsAppService {
         ? 'https://wa.me/$cleanPhone?text=$encoded'
         : 'https://wa.me/?text=$encoded';
     final uri = Uri.parse(url);
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
   }
 
-  static Future<void> sendInvoice({
+  static Future<bool> sendInvoice({
+    required String companyName,
     required String invoiceNumber,
     required String customerName,
     required String species,
@@ -32,33 +40,36 @@ class WhatsAppService {
     required double ratePerKg,
     required double totalAmount,
     required double balanceDue,
+    String boxesToReturn = '',
     String? phone,
   }) async {
     final msg = '''
-*MeenFlow Invoice: $invoiceNumber*
+*$companyName*
+Bill: $invoiceNumber
 Customer: $customerName
 Item: $species
-Weight: ${weightKg.toStringAsFixed(1)} kg @ ₹${ratePerKg.toStringAsFixed(0)}/kg
+Weight: ${formatNumber(weightKg)} kg @ ₹${formatNumber(ratePerKg)}/kg
 Total: ₹${totalAmount.toStringAsFixed(2)}
-Balance Due: ₹${balanceDue.toStringAsFixed(2)}
+Balance Due: ₹${balanceDue.toStringAsFixed(2)}${boxesToReturn.isEmpty ? '' : '\nBoxes to return: $boxesToReturn'}
 Thank you for your business!''';
-    await sendMessage(message: msg, phone: phone);
+    return sendMessage(message: msg, phone: phone);
   }
 
-  static Future<void> sendPaymentReminder({
+  static Future<bool> sendPaymentReminder({
+    required String companyName,
     required String customerName,
     required double amountDue,
     String? phone,
   }) async {
     final msg = '''
-*MeenFlow Payment Reminder*
+*$companyName • Payment Reminder*
 Dear $customerName,
 Your pending balance is ₹${amountDue.toStringAsFixed(2)}.
 Please arrange payment at your earliest convenience. Thank you!''';
-    await sendMessage(message: msg, phone: phone);
+    return sendMessage(message: msg, phone: phone);
   }
 
-  static Future<void> sendPriceApprovalRequest({
+  static Future<bool> sendPriceApprovalRequest({
     required String salespersonName,
     required String species,
     required double requestedRate,
@@ -69,9 +80,9 @@ Please arrange payment at your earliest convenience. Thank you!''';
 *MeenFlow Price Approval Request*
 Salesperson: $salespersonName
 Fish: $species
-Requested Rate: ₹${requestedRate.toStringAsFixed(0)}/kg
-Manager Bottom Price: ₹${bottomPrice.toStringAsFixed(0)}/kg
+Requested Rate: ₹${formatNumber(requestedRate)}/kg
+Manager Bottom Price: ₹${formatNumber(bottomPrice)}/kg
 Please approve or update price in MeenFlow.''';
-    await sendMessage(message: msg, phone: managerPhone);
+    return sendMessage(message: msg, phone: managerPhone);
   }
 }

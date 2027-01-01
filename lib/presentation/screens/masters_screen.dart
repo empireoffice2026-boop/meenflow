@@ -3,840 +3,339 @@ import 'package:provider/provider.dart';
 
 import '../../core/market/market_operations_service.dart';
 import '../../core/market/masters_service.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/market/billing_service.dart';
+import '../../domain/entities/lr_entry.dart';
+import '../../domain/entities/vehicle_consignment.dart';
+import '../widgets/customer_tabs.dart';
+import '../widgets/master_list.dart';
+import '../widgets/source_fields.dart';
+import '../widgets/ui_kit.dart';
 
-class MastersScreen extends StatefulWidget {
+class MastersScreen extends StatelessWidget {
   const MastersScreen({super.key});
 
   @override
-  State<MastersScreen> createState() => _MastersScreenState();
+  Widget build(BuildContext context) => const DefaultTabController(
+        length: 6,
+        child: Column(
+          children: [
+            ColoredBox(
+              color: Colors.white,
+              child: SizedBox(
+                width: double.infinity,
+                child: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(text: 'Fish Items'),
+                    Tab(text: 'Suppliers'),
+                    Tab(text: 'Origins'),
+                    Tab(text: 'Locations'),
+                    Tab(text: 'Main Customers'),
+                    Tab(text: 'Sub-Customers'),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _FishTab(),
+                  _SuppliersTab(),
+                  _OriginsTab(),
+                  LocationsTab(),
+                  MainCustomersTab(),
+                  SubCustomersTab(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
-class _MastersScreenState extends State<MastersScreen> {
-  final _unitNameCtrl = TextEditingController();
-  final _unitKgCtrl = TextEditingController(text: '25');
-  final _originNameCtrl = TextEditingController();
-  final _supNameCtrl = TextEditingController();
-  final _supPhoneCtrl = TextEditingController();
-  final _supOriginCtrl = TextEditingController();
-  final _supCommCtrl = TextEditingController(text: '6');
-  bool _supIsCommission = true;
-  final _itemNameCtrl = TextEditingController();
-  final _itemKgCtrl = TextEditingController(text: '25');
-  final _itemPriceCtrl = TextEditingController();
+class _FishTab extends StatefulWidget {
+  const _FishTab();
 
-  final _mainNameCtrl = TextEditingController();
-  final _mainPhoneCtrl = TextEditingController();
+  @override
+  State<_FishTab> createState() => _FishTabState();
+}
 
-  final _subNameCtrl = TextEditingController();
-  final _subPhoneCtrl = TextEditingController();
-  String? _selectedMainId;
+class _FishTabState extends State<_FishTab> with AutomaticKeepAliveClientMixin {
+  final _name = TextEditingController();
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void dispose() {
-    _unitNameCtrl.dispose();
-    _unitKgCtrl.dispose();
-    _originNameCtrl.dispose();
-    _supNameCtrl.dispose();
-    _supPhoneCtrl.dispose();
-    _supOriginCtrl.dispose();
-    _supCommCtrl.dispose();
-    _itemNameCtrl.dispose();
-    _itemKgCtrl.dispose();
-    _itemPriceCtrl.dispose();
-    _mainNameCtrl.dispose();
-    _mainPhoneCtrl.dispose();
-    _subNameCtrl.dispose();
-    _subPhoneCtrl.dispose();
+    _name.dispose();
     super.dispose();
+  }
+
+  Future<void> _add() async {
+    final masters = context.read<MastersService>();
+    if (await trySave(
+        context, () => masters.addFishItem(_name.text), 'Fish saved')) {
+      _name.clear();
+    }
+  }
+
+  void _edit(FishItemMaster i) {
+    final masters = context.read<MastersService>();
+    final name = TextEditingController(text: i.name);
+    showFormDialog(
+      context,
+      title: 'Edit Fish Item',
+      fields: (_) => [NameField(name, 'Fish Name')],
+      onSave: () async {
+        await masters.updateFishItem(i.id, name.text);
+        return null;
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final masters = context.watch<MastersService>();
-    if (!masters.mainCustomers.any((c) => c.id == _selectedMainId)) {
-      _selectedMainId = masters.mainCustomers.firstOrNull?.id;
+    return FormAndList(
+      form: FormCard(title: 'Add Fish Item', children: [
+        NameField(_name, 'Fish Name', onSubmitted: (_) => _add()),
+        ElevatedButton.icon(
+          onPressed: _add,
+          icon: const Icon(Icons.add),
+          label: const Text('Save Fish Item'),
+        ),
+      ]),
+      list: SearchList<FishItemMaster>(
+        items: masters.items,
+        searchText: (i) => i.name,
+        empty: 'No fish yet.',
+        itemBuilder: (i) => MasterCard(
+          kind: 'Fish Item',
+          name: i.name,
+          icon: Icons.set_meal_outlined,
+          onEdit: () => _edit(i),
+          blocked: () =>
+              context.read<MarketOperationsService>().usesFish(i.name)
+                  ? 'LRs or stock exist for this fish'
+                  : null,
+          onDelete: () => masters.deleteFishItem(i.id),
+        ),
+      ),
+    );
+  }
+}
+
+class _SupplierInput {
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final origin = TextEditingController();
+  final settlement = SettlementController();
+
+  List<Widget> fields(void Function(VoidCallback) setState) => [
+        NameField(name, 'Supplier / Party Name'),
+        FieldPair(
+          PhoneField(phone),
+          OriginField(origin, onChanged: () => setState(() {})),
+        ),
+        SettlementFields(settlement, onChanged: () => setState(() {})),
+      ];
+
+  void dispose() {
+    name.dispose();
+    phone.dispose();
+    origin.dispose();
+    settlement.percent.dispose();
+  }
+}
+
+class _SuppliersTab extends StatefulWidget {
+  const _SuppliersTab();
+
+  @override
+  State<_SuppliersTab> createState() => _SuppliersTabState();
+}
+
+class _SuppliersTabState extends State<_SuppliersTab>
+    with AutomaticKeepAliveClientMixin {
+  final _new = _SupplierInput();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _new.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(_SupplierInput i, {String? id}) async {
+    final masters = context.read<MastersService>();
+    final problem = i.settlement.problem;
+    if (problem != null) throw StateError(problem);
+    final save = id == null
+        ? masters.addSupplier
+        : ({
+            required String name,
+            required String phone,
+            required String originLocation,
+            required bool isCommission,
+            required double commissionPercent,
+          }) =>
+            masters.updateSupplier(
+                id: id,
+                name: name,
+                phone: phone,
+                originLocation: originLocation,
+                isCommission: isCommission,
+                commissionPercent: commissionPercent);
+    await save(
+      name: i.name.text,
+      phone: i.phone.text,
+      originLocation: i.origin.text,
+      isCommission: i.settlement.type == SettlementType.commission,
+      commissionPercent: i.settlement.value!,
+    );
+  }
+
+  Future<void> _add() async {
+    if (!await trySave(context, () => _save(_new), 'Supplier saved')) return;
+    _new.name.clear();
+    _new.phone.clear();
+    if (mounted) setState(_new.origin.clear);
+  }
+
+  void _edit(SupplierMaster s) {
+    final input = _SupplierInput()
+      ..name.text = s.name
+      ..phone.text = s.phone
+      ..origin.text = s.originLocation
+      ..settlement.set(
+          s.isCommission ? SettlementType.commission : SettlementType.cash,
+          s.defaultCommissionPercent);
+    showFormDialog(
+      context,
+      title: 'Edit Supplier',
+      fields: input.fields,
+      onSave: () async {
+        await _save(input, id: s.id);
+        return null;
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final masters = context.watch<MastersService>();
+    return FormAndList(
+      form: FormCard(title: 'Add Supplier', children: [
+        ..._new.fields(setState),
+        ElevatedButton.icon(
+          onPressed: _add,
+          icon: const Icon(Icons.add),
+          label: const Text('Save Supplier'),
+        ),
+      ]),
+      list: SearchList<SupplierMaster>(
+        items: masters.suppliers,
+        searchText: (s) => '${s.name} ${s.originLocation} ${s.phone}',
+        empty: 'No suppliers yet.',
+        itemBuilder: (s) => MasterCard(
+          kind: 'Supplier',
+          name: s.name,
+          note: [
+            s.originLocation,
+            s.isCommission
+                ? 'Commission ${formatNumber(s.defaultCommissionPercent)}%'
+                : 'Cash',
+            s.phone,
+          ].where((t) => t.isNotEmpty).join(' • '),
+          icon: Icons.local_shipping_outlined,
+          onEdit: () => _edit(s),
+          blocked: () =>
+              context.read<MarketOperationsService>().usesSupplier(s.name)
+                  ? 'LRs or vehicles exist for this supplier'
+                  : null,
+          onDelete: () => masters.deleteSupplier(s.id),
+        ),
+      ),
+    );
+  }
+}
+
+class _OriginsTab extends StatefulWidget {
+  const _OriginsTab();
+
+  @override
+  State<_OriginsTab> createState() => _OriginsTabState();
+}
+
+class _OriginsTabState extends State<_OriginsTab>
+    with AutomaticKeepAliveClientMixin {
+  final _name = TextEditingController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final masters = context.read<MastersService>();
+    if (await trySave(
+        context, () => masters.addOrigin(_name.text), 'Origin saved')) {
+      _name.clear();
     }
+  }
 
-    return DefaultTabController(
-      length: 5,
-      child: Column(
-        children: [
-          Container(
-            color: Colors.white,
-            child: const TabBar(
-              isScrollable: true,
-              labelColor: AppTheme.deepTeal,
-              unselectedLabelColor: AppTheme.textMuted,
-              indicatorColor: AppTheme.deepTeal,
-              tabs: [
-                Tab(icon: Icon(Icons.set_meal), text: 'Fish Items'),
-                Tab(icon: Icon(Icons.local_shipping), text: 'Suppliers'),
-                Tab(icon: Icon(Icons.location_on), text: 'Origins'),
-                Tab(icon: Icon(Icons.store), text: 'Main Customers'),
-                Tab(icon: Icon(Icons.group), text: 'Sub-Customers'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                // Tab 1: Fish Items
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Add Fish Item Master',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _itemNameCtrl,
-                                decoration: const InputDecoration(
-                                    labelText: 'Fish Name (e.g. Pomfret)'),
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  if (_itemNameCtrl.text.trim().isEmpty) return;
-                                  await masters.addFishItem(
-                                      _itemNameCtrl.text, 25, 0);
-                                  _itemNameCtrl.clear();
-                                },
-                                icon: const Icon(Icons.add),
-                                label: const Text('Save Fish Item'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...masters.items.map((i) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.set_meal,
-                                  color: AppTheme.deepTeal),
-                              title: Text(i.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              trailing: Wrap(
-                                spacing: 4,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Edit Fish',
-                                    icon: const Icon(Icons.edit_outlined),
-                                    onPressed: () {
-                                      final ctrl =
-                                          TextEditingController(text: i.name);
-                                      showDialog(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          title: const Text('Edit Fish Name'),
-                                          content: TextField(
-                                            controller: ctrl,
-                                            decoration: const InputDecoration(
-                                                labelText: 'Fish Name'),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx),
-                                                child: const Text('Cancel')),
-                                            ElevatedButton(
-                                              onPressed: () async {
-                                                await masters.updateFishItem(
-                                                    i.id, ctrl.text);
-                                                if (ctx.mounted) {
-                                                  Navigator.pop(ctx);
-                                                }
-                                              },
-                                              child: const Text('Save'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete Fish',
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
-                                    onPressed: () async {
-                                      final market = context
-                                          .read<MarketOperationsService>();
-                                      final repo =
-                                          context.read<BillingService>();
-                                      final nameLower = i.name.toLowerCase();
-                                      final hasConsignmentTx =
-                                          market.consignments.any((c) => c.items
-                                              .any((item) => item.species
-                                                  .toLowerCase()
-                                                  .contains(nameLower)));
-                                      final hasInvoiceTx = repo.invoices.any(
-                                          (inv) => inv.species
-                                              .toLowerCase()
-                                              .contains(nameLower));
-                                      if (hasConsignmentTx || hasInvoiceTx) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                                'Cannot delete: transactions exist under this fish.'),
-                                            backgroundColor: Colors.red,
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      await masters.deleteFishItem(i.id);
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )),
-                    ],
-                  ),
-                ),
+  void _edit(String origin) {
+    final masters = context.read<MastersService>();
+    final name = TextEditingController(text: origin);
+    showFormDialog(
+      context,
+      title: 'Edit Origin',
+      fields: (_) => [NameField(name, 'Origin')],
+      onSave: () async {
+        await masters.updateOrigin(origin, name.text);
+        return null;
+      },
+    );
+  }
 
-                // Tab 2: Suppliers & Commission
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Add Supplier Master',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _supNameCtrl,
-                                decoration: const InputDecoration(
-                                    labelText: 'Supplier / Party Name'),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _supPhoneCtrl,
-                                      keyboardType: TextInputType.phone,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Phone'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _supOriginCtrl,
-                                      decoration: const InputDecoration(
-                                          labelText: 'Origin (e.g. Goa)'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SwitchListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      title: const Text('Commission'),
-                                      value: _supIsCommission,
-                                      onChanged: (v) =>
-                                          setState(() => _supIsCommission = v),
-                                    ),
-                                  ),
-                                  if (_supIsCommission) ...[
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _supCommCtrl,
-                                        keyboardType: TextInputType.number,
-                                        decoration: const InputDecoration(
-                                            labelText: 'Comm %'),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  if (_supNameCtrl.text.trim().isEmpty) return;
-                                  await masters.addSupplier(
-                                    name: _supNameCtrl.text,
-                                    phone: _supPhoneCtrl.text,
-                                    originLocation: _supOriginCtrl.text,
-                                    isCommission: _supIsCommission,
-                                    commissionPercent:
-                                        double.tryParse(_supCommCtrl.text) ?? 6,
-                                  );
-                                  _supNameCtrl.clear();
-                                  _supPhoneCtrl.clear();
-                                  _supOriginCtrl.clear();
-                                },
-                                icon: const Icon(Icons.add),
-                                label: const Text('Save Supplier'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...masters.suppliers.map((s) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.local_shipping,
-                                  color: AppTheme.deepTeal),
-                              title: Text(s.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              subtitle: Text(
-                                  '${s.originLocation} • ${s.phone.isEmpty ? 'No phone' : s.phone}'),
-                              trailing: Wrap(
-                                spacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Chip(
-                                    label: Text(s.isCommission
-                                        ? 'Comm ${s.defaultCommissionPercent.toStringAsFixed(0)}%'
-                                        : 'Cash'),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Edit Supplier',
-                                    icon: const Icon(Icons.edit_outlined),
-                                    onPressed: () {
-                                      final nCtrl =
-                                          TextEditingController(text: s.name);
-                                      final pCtrl =
-                                          TextEditingController(text: s.phone);
-                                      final oCtrl = TextEditingController(
-                                          text: s.originLocation);
-                                      showDialog(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          title: const Text('Edit Supplier'),
-                                          content: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              TextField(
-                                                  controller: nCtrl,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                          labelText: 'Name')),
-                                              const SizedBox(height: 8),
-                                              TextField(
-                                                  controller: pCtrl,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                          labelText: 'Phone')),
-                                              const SizedBox(height: 8),
-                                              TextField(
-                                                  controller: oCtrl,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                          labelText: 'Origin')),
-                                            ],
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx),
-                                                child: const Text('Cancel')),
-                                            ElevatedButton(
-                                              onPressed: () async {
-                                                await masters.updateSupplier(
-                                                  id: s.id,
-                                                  name: nCtrl.text,
-                                                  phone: pCtrl.text,
-                                                  originLocation: oCtrl.text,
-                                                  isCommission: s.isCommission,
-                                                  commissionPercent: s
-                                                      .defaultCommissionPercent,
-                                                );
-                                                if (ctx.mounted) {
-                                                  Navigator.pop(ctx);
-                                                }
-                                              },
-                                              child: const Text('Save'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete Supplier',
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
-                                    onPressed: () async {
-                                      final hasTx = context
-                                          .read<MarketOperationsService>()
-                                          .consignments
-                                          .any((c) =>
-                                              c.supplierName.toLowerCase() ==
-                                              s.name.toLowerCase());
-                                      if (hasTx) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                                'Cannot delete: transactions exist under this supplier.'),
-                                            backgroundColor: Colors.red,
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      await masters.deleteSupplier(s.id);
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )),
-                    ],
-                  ),
-                ),
-
-                // Tab 3: Origins Master
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _originNameCtrl,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Origin Name (e.g. Goa)'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  if (_originNameCtrl.text.trim().isEmpty) {
-                                    return;
-                                  }
-                                  await masters.addOrigin(_originNameCtrl.text);
-                                  _originNameCtrl.clear();
-                                },
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...masters.origins.map((o) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.location_on,
-                                  color: AppTheme.deepTeal),
-                              title: Text(o,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              trailing: Wrap(
-                                spacing: 4,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Edit Origin',
-                                    icon: const Icon(Icons.edit_outlined),
-                                    onPressed: () {
-                                      final ctrl =
-                                          TextEditingController(text: o);
-                                      showDialog(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          title: const Text('Edit Origin'),
-                                          content: TextField(
-                                            controller: ctrl,
-                                            decoration: const InputDecoration(
-                                                labelText: 'Origin Name'),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx),
-                                                child: const Text('Cancel')),
-                                            ElevatedButton(
-                                              onPressed: () async {
-                                                try {
-                                                  await masters.updateOrigin(
-                                                      o, ctrl.text);
-                                                } on StateError catch (e) {
-                                                  if (!ctx.mounted) return;
-                                                  ScaffoldMessenger.of(ctx)
-                                                      .showSnackBar(SnackBar(
-                                                    content: Text(e.message),
-                                                    backgroundColor: Colors.red,
-                                                  ));
-                                                  return;
-                                                }
-                                                if (ctx.mounted) {
-                                                  Navigator.pop(ctx);
-                                                }
-                                              },
-                                              child: const Text('Save'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete Origin',
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
-                                    onPressed: () async {
-                                      final hasTx = context
-                                          .read<MarketOperationsService>()
-                                          .consignments
-                                          .any((c) =>
-                                              c.originLocation.toLowerCase() ==
-                                              o.toLowerCase());
-                                      if (hasTx) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                                'Cannot delete: vehicles exist under this origin.'),
-                                            backgroundColor: Colors.red,
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      await masters.deleteOrigin(o);
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )),
-                    ],
-                  ),
-                ),
-
-                // Tab 4: Main Customers
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Add Main Customer',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _mainNameCtrl,
-                                decoration: const InputDecoration(
-                                    labelText: 'Main Customer Name'),
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _mainPhoneCtrl,
-                                keyboardType: TextInputType.phone,
-                                decoration: const InputDecoration(
-                                    labelText: 'Phone Number'),
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  if (_mainNameCtrl.text.trim().isEmpty) return;
-                                  await masters.addMainCustomer(
-                                      _mainNameCtrl.text, _mainPhoneCtrl.text);
-                                  _mainNameCtrl.clear();
-                                  _mainPhoneCtrl.clear();
-                                },
-                                icon: const Icon(Icons.person_add),
-                                label: const Text('Save Main Customer'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...masters.mainCustomers.map((c) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.store,
-                                  color: AppTheme.deepTeal),
-                              title: Text(c.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              subtitle:
-                                  Text(c.phone.isEmpty ? 'No phone' : c.phone),
-                              trailing: Wrap(
-                                spacing: 4,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Edit Main Customer',
-                                    icon: const Icon(Icons.edit_outlined),
-                                    onPressed: () {
-                                      final nCtrl =
-                                          TextEditingController(text: c.name);
-                                      final pCtrl =
-                                          TextEditingController(text: c.phone);
-                                      showDialog(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          title:
-                                              const Text('Edit Main Customer'),
-                                          content: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              TextField(
-                                                  controller: nCtrl,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                          labelText: 'Name')),
-                                              const SizedBox(height: 8),
-                                              TextField(
-                                                  controller: pCtrl,
-                                                  decoration:
-                                                      const InputDecoration(
-                                                          labelText: 'Phone')),
-                                            ],
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx),
-                                                child: const Text('Cancel')),
-                                            ElevatedButton(
-                                              onPressed: () async {
-                                                await masters
-                                                    .updateMainCustomer(c.id,
-                                                        nCtrl.text, pCtrl.text);
-                                                if (ctx.mounted) {
-                                                  Navigator.pop(ctx);
-                                                }
-                                              },
-                                              child: const Text('Save'),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Delete Main Customer',
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
-                                    onPressed: () async {
-                                      final hasSub = masters.subCustomers
-                                          .any((s) => s.mainCustomerId == c.id);
-                                      final hasInv = context
-                                          .read<BillingService>()
-                                          .invoices
-                                          .any((inv) => inv.customerName
-                                              .toLowerCase()
-                                              .contains(c.name.toLowerCase()));
-                                      if (hasSub || hasInv) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                                'Cannot delete: sub-customers or invoices exist.'),
-                                            backgroundColor: Colors.red,
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      await masters.deleteMainCustomer(c.id);
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )),
-                    ],
-                  ),
-                ),
-
-                // Tab 3: Sub-Customers
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Add Sub-Customer',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 12),
-                              if (masters.mainCustomers.isNotEmpty)
-                                DropdownButtonFormField<String>(
-                                  isExpanded: true,
-                                  value: _selectedMainId,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Under Main Customer'),
-                                  items: masters.mainCustomers
-                                      .map((c) => DropdownMenuItem(
-                                          value: c.id, child: Text(c.name)))
-                                      .toList(),
-                                  onChanged: (v) =>
-                                      setState(() => _selectedMainId = v),
-                                ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _subNameCtrl,
-                                decoration: const InputDecoration(
-                                    labelText: 'Sub-Customer Name'),
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton.icon(
-                                onPressed: () async {
-                                  if (_selectedMainId == null ||
-                                      _subNameCtrl.text.trim().isEmpty) return;
-                                  await masters.addSubCustomer(_selectedMainId!,
-                                      _subNameCtrl.text, _subPhoneCtrl.text);
-                                  _subNameCtrl.clear();
-                                  _subPhoneCtrl.clear();
-                                },
-                                icon: const Icon(Icons.group_add),
-                                label: const Text('Save Sub-Customer'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      ...masters.subCustomers.map((s) {
-                        final parent = masters.mainCustomers
-                            .where((m) => m.id == s.mainCustomerId)
-                            .firstOrNull;
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            leading: const Icon(Icons.group,
-                                color: AppTheme.coralOrange),
-                            title: Text(s.name,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                            subtitle: Text('Under: ${parent?.name ?? 'Main'}'),
-                            trailing: Wrap(
-                              spacing: 4,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Edit Sub-Customer',
-                                  icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () {
-                                    final nCtrl =
-                                        TextEditingController(text: s.name);
-                                    final pCtrl =
-                                        TextEditingController(text: s.phone);
-                                    showDialog(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                        title: const Text('Edit Sub-Customer'),
-                                        content: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            TextField(
-                                                controller: nCtrl,
-                                                decoration:
-                                                    const InputDecoration(
-                                                        labelText: 'Name')),
-                                            const SizedBox(height: 8),
-                                            TextField(
-                                                controller: pCtrl,
-                                                decoration:
-                                                    const InputDecoration(
-                                                        labelText: 'Phone')),
-                                          ],
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx),
-                                              child: const Text('Cancel')),
-                                          ElevatedButton(
-                                            onPressed: () async {
-                                              await masters.updateSubCustomer(
-                                                  s.id, nCtrl.text, pCtrl.text);
-                                              if (ctx.mounted) {
-                                                Navigator.pop(ctx);
-                                              }
-                                            },
-                                            child: const Text('Save'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
-                                IconButton(
-                                  tooltip: 'Delete Sub-Customer',
-                                  icon: const Icon(Icons.delete_outline,
-                                      color: Colors.red),
-                                  onPressed: () async {
-                                    final hasInv = context
-                                        .read<BillingService>()
-                                        .invoices
-                                        .any((inv) => inv.customerName
-                                            .toLowerCase()
-                                            .contains(s.name.toLowerCase()));
-                                    if (hasInv) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                              'Cannot delete: invoices exist under this sub-customer.'),
-                                          backgroundColor: Colors.red,
-                                        ),
-                                      );
-                                      return;
-                                    }
-                                    await masters.deleteSubCustomer(s.id);
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final masters = context.watch<MastersService>();
+    return FormAndList(
+      form: FormCard(title: 'Add Origin', children: [
+        NameField(_name, 'Origin (e.g. Goa)', onSubmitted: (_) => _add()),
+        ElevatedButton.icon(
+          onPressed: _add,
+          icon: const Icon(Icons.add),
+          label: const Text('Save Origin'),
+        ),
+      ]),
+      list: SearchList<String>(
+        items: masters.origins,
+        searchText: (o) => o,
+        empty: 'No origins yet.',
+        itemBuilder: (o) => MasterCard(
+          kind: 'Origin',
+          name: o,
+          icon: Icons.location_on_outlined,
+          onEdit: () => _edit(o),
+          blocked: () => masters.suppliers.any((s) =>
+                      s.originLocation.toLowerCase() == o.toLowerCase()) ||
+                  context.read<MarketOperationsService>().usesOrigin(o)
+              ? 'suppliers, LRs or vehicles use this origin'
+              : null,
+          onDelete: () => masters.deleteOrigin(o),
+        ),
       ),
     );
   }

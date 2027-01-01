@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/auth/current_access.dart';
 import '../../core/market/market_operations_service.dart';
-import '../../core/market/masters_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/entities/lr_entry.dart';
+import '../../domain/entities/role_user.dart';
 import '../../domain/entities/vehicle_consignment.dart';
+import '../widgets/box_widgets.dart';
+import '../widgets/lot_line_form.dart';
+import '../widgets/source_fields.dart';
+import '../widgets/ui_kit.dart';
 
+/// LRs are typed in from WhatsApp here. Nothing becomes stock until Intake
+/// receives the vehicle.
 class LRScreen extends StatefulWidget {
   const LRScreen({super.key});
 
@@ -15,489 +22,324 @@ class LRScreen extends StatefulWidget {
 }
 
 class _LRScreenState extends State<LRScreen> {
+  final _panes = GlobalKey<FormAndListState>();
+  final _lineForm = GlobalKey<LotLineFormState>();
   final _lrCtrl = TextEditingController();
-  final _vehicleCtrl = TextEditingController();
-  final _originCtrl = TextEditingController();
-  final _supplierCtrl = TextEditingController();
-  final _commissionCtrl = TextEditingController(text: '6');
-  final _speciesCtrl = TextEditingController();
-  String? _selectedMasterItemId;
-  final _boxesCtrl = TextEditingController();
-  final _weightCtrl = TextEditingController();
-  final _costCtrl = TextEditingController();
-  final _bottomPriceCtrl = TextEditingController();
+  final _source = SourceController();
 
-  SettlementType _settlement = SettlementType.commission;
-  final List<ConsignmentFishItem> _pendingItems = [];
+  /// The number filled in by the app, as long as nobody typed another one.
+  String _autoNumber = '';
+  String _editingId = '';
+  List<LrLine> _lines = [];
   DateTime _lrDate = DateTime.now();
-  String? _selectedSupplierId;
   bool _saving = false;
-
-  String _nextLrNumber(List<VehicleConsignment> existing) {
-    int maxNum = 1000;
-    for (final c in existing) {
-      final m = RegExp(r'LR-(\d+)').firstMatch(c.lrNumber);
-      if (m != null) {
-        final v = int.tryParse(m.group(1) ?? '') ?? 0;
-        if (v > maxNum) maxNum = v;
-      }
-    }
-    return 'LR-${maxNum + 1}';
-  }
 
   @override
   void dispose() {
     _lrCtrl.dispose();
-    _vehicleCtrl.dispose();
-    _originCtrl.dispose();
-    _supplierCtrl.dispose();
-    _commissionCtrl.dispose();
-    _speciesCtrl.dispose();
-    _boxesCtrl.dispose();
-    _weightCtrl.dispose();
-    _costCtrl.dispose();
-    _bottomPriceCtrl.dispose();
+    _source.dispose();
     super.dispose();
   }
 
-  String _supplierCode(String name) {
-    final words =
-        name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return 'SUP';
-    if (words.length == 1) {
-      return words.first
-          .substring(0, words.first.length >= 3 ? 3 : words.first.length)
-          .toUpperCase();
-    }
-    return words.map((w) => w[0].toUpperCase()).take(4).join();
+  void _addLine(LotLine n) => setState(() {
+        final same = _lines.indexWhere((l) =>
+            l.fish == n.fish && l.kgPerBox == n.kg && l.boxType == n.boxType);
+        if (same == -1) {
+          _lines.add(LrLine(
+              fish: n.fish,
+              boxes: n.boxes,
+              kgPerBox: n.kg,
+              boxType: n.boxType));
+        } else {
+          _lines[same] =
+              _lines[same].copyWith(boxes: _lines[same].boxes + n.boxes);
+        }
+      });
+
+  void _clear() => setState(() {
+        _editingId = '';
+        _lines = [];
+        _lrDate = DateTime.now();
+        _autoNumber = '';
+        _lrCtrl.clear();
+        _source.clear();
+      });
+
+  void _edit(LrEntry lr) {
+    setState(() {
+      _editingId = lr.id;
+      _lines = List.of(lr.lines);
+      _lrDate = lr.lrDate;
+      _autoNumber = '';
+      _lrCtrl.text = lr.lrNumber;
+      _source
+        ..supplierId = null
+        ..vehicle.text = lr.vehicleNumber
+        ..origin.text = lr.originLocation
+        ..supplier.text = lr.supplierName
+        ..settlement.set(lr.settlementType, lr.commissionPercent);
+    });
+    _panes.currentState?.showForm();
   }
 
-  void _addItem() {
-    final speciesBase = _speciesCtrl.text.trim();
-    final boxes = int.tryParse(_boxesCtrl.text.trim());
-    final weight = double.tryParse(_weightCtrl.text.trim());
-    final cost = double.tryParse(_costCtrl.text.trim()) ?? 0;
-    final bottom = double.tryParse(_bottomPriceCtrl.text.trim()) ?? 0;
-    if (speciesBase.isEmpty ||
-        boxes == null ||
-        boxes <= 0 ||
-        weight == null ||
-        !weight.isFinite ||
-        weight <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select Fish Item, Boxes & Weight')),
-      );
+  Future<void> _save() async {
+    if (_saving) return;
+    final problem =
+        _lrCtrl.text.trim().isEmpty ? 'Enter the LR No.' : _source.problem;
+    if (problem != null) {
+      showMessage(context, problem, error: true);
       return;
     }
-    final supCode = _supplierCode(_supplierCtrl.text);
-    final lrNo = _lrCtrl.text.trim();
-    final lrTag = lrNo.isEmpty
-        ? ''
-        : (lrNo.toUpperCase().startsWith('LR') ? ' [$lrNo]' : ' [LR $lrNo]');
-    final batchName =
-        '$supCode $speciesBase ${weight.toStringAsFixed(0)}kg$lrTag';
-    setState(() {
-      _pendingItems.add(ConsignmentFishItem(
-        id: '',
-        species: batchName,
-        totalBoxes: boxes,
-        kgPerBox: weight,
-        weightKg: weight * boxes,
-        costPerKg: cost,
-        bottomPricePerKg: bottom,
-      ));
-      _boxesCtrl.clear();
-      _weightCtrl.clear();
-    });
-  }
-
-  Future<void> _saveLR() async {
-    if (_saving) return;
+    final form = _lineForm.currentState!;
+    if ((form.hasInput || _lines.isEmpty) && !form.add()) return;
     _saving = true;
     try {
-      await _writeLR();
+      await context.read<MarketOperationsService>().saveLr(LrEntry(
+            id: _editingId,
+            lrNumber: _lrCtrl.text,
+            vehicleNumber: _source.vehicle.text,
+            originLocation: _source.origin.text,
+            supplierName: _source.supplier.text,
+            settlementType: _source.settlement.type,
+            commissionPercent: _source.settlement.value!,
+            lrDate: _lrDate,
+            lines: List.of(_lines),
+          ));
+      if (!mounted) return;
+      _clear();
+      showMessage(context, 'LR saved. It becomes stock after Intake.');
+    } on StateError catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
     } finally {
       _saving = false;
     }
   }
 
-  Future<void> _writeLR() async {
-    if (_lrCtrl.text.trim().isEmpty ||
-        _vehicleCtrl.text.trim().isEmpty ||
-        _supplierCtrl.text.trim().isEmpty ||
-        _originCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Enter LR No., Vehicle No., Supplier & Origin')),
-      );
-      return;
-    }
+  Future<void> _delete(LrEntry lr) async {
     final market = context.read<MarketOperationsService>();
-    final lrNo = _lrCtrl.text.trim();
-    if (market.consignments
-        .any((c) => c.lrNumber.toLowerCase() == lrNo.toLowerCase())) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text('$lrNo is already used. Enter another LR No.'),
-            backgroundColor: Colors.red),
-      );
-      return;
-    }
-    if (_pendingItems.isEmpty) {
-      _addItem();
-      if (_pendingItems.isEmpty) return;
-    }
-    final now = DateTime.now();
-    await market.acceptVehicle(
-      acceptedAt: DateTime(_lrDate.year, _lrDate.month, _lrDate.day, now.hour,
-          now.minute, now.second),
-      lrNumber: _lrCtrl.text,
-      vehicleNumber: _vehicleCtrl.text,
-      originLocation: _originCtrl.text,
-      supplierName: _supplierCtrl.text,
-      settlementType: _settlement,
-      commissionPercent: double.tryParse(_commissionCtrl.text.trim()) ?? 0,
-      items: List.of(_pendingItems),
-    );
-    if (!mounted) return;
-    setState(() {
-      _pendingItems.clear();
-      _selectedSupplierId = null;
-      _lrDate = DateTime.now();
-    });
-    _lrCtrl.clear();
-    _vehicleCtrl.clear();
-    _originCtrl.clear();
-    _supplierCtrl.clear();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('LR saved and ready for vehicle matching')),
-    );
+    final sure = await confirm(context,
+        title: 'Delete ${lr.lrNumber}?',
+        text: 'This LR has not been received yet.',
+        yes: 'Delete',
+        no: 'Keep');
+    if (!sure) return;
+    await market.deleteLr(lr.id);
+    if (mounted && _editingId == lr.id) _clear();
   }
 
   @override
   Widget build(BuildContext context) {
-    final masters = context.watch<MastersService>();
+    final canEnter = context.watchAccess().can(AppPermission.createLR);
     final market = context.watch<MarketOperationsService>();
-
-    if (_lrCtrl.text.trim().isEmpty) {
-      _lrCtrl.text = _nextLrNumber(market.consignments);
+    if (!canEnter) {
+      return SizedBox.expand(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: _reports(market, false),
+            ),
+          ),
+        ),
+      );
     }
-    if (_selectedMasterItemId == null && masters.items.isNotEmpty) {
-      _selectedMasterItemId = masters.items.first.id;
-      _speciesCtrl.text = masters.items.first.name;
+    if (_editingId.isEmpty && _lrCtrl.text == _autoNumber) {
+      _lrCtrl.text = _autoNumber = market.nextLrNumber();
     }
+    return FormAndList(
+      key: _panes,
+      tabs: const ('New LR', 'LR Reports'),
+      form: _form(),
+      list: _reports(market, true),
+    );
+  }
 
-    return DefaultTabController(
-      length: 2,
-      child: Column(
+  Widget _form() {
+    final boxes = _lines.fold<int>(0, (sum, l) => sum + l.boxes);
+    final kg = _lines.fold<double>(0, (sum, l) => sum + l.boxes * l.kgPerBox);
+    return FormCard(
+      title: _editingId.isEmpty ? 'New LR' : 'Edit LR',
+      trailing: _editingId.isEmpty
+          ? null
+          : TextButton(onPressed: _clear, child: const Text('Cancel')),
+      children: [
+        FieldPair(
+          TextField(
+            controller: _lrCtrl,
+            decoration: const InputDecoration(labelText: 'LR No.'),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _lrDate,
+                firstDate: DateTime(2024),
+                lastDate: DateTime.now().add(const Duration(days: 365)),
+              );
+              if (picked != null) setState(() => _lrDate = picked);
+            },
+            child: InputDecorator(
+              decoration: const InputDecoration(labelText: 'LR Date'),
+              child: Text(formatDay(_lrDate)),
+            ),
+          ),
+        ),
+        SourceFields(_source, onChanged: () => setState(() {})),
+        const Divider(height: 8),
+        const Text('Fish in this LR',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        LotLineForm(key: _lineForm, onAdd: _addLine),
+        if (_lines.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final l in _lines)
+                InputChip(
+                  label: Text(
+                      '${l.fish} ${formatNumber(l.kgPerBox)}kg • ${boxCount(l.boxes, l.boxType)}'),
+                  onDeleted: () => setState(() => _lines.remove(l)),
+                ),
+            ],
+          ),
+          Text(
+              'Total: ${counted(boxes, 'box', 'boxes')} • ${formatNumber(kg)} kg',
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+        ElevatedButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.save),
+          label: Text(_editingId.isEmpty ? 'Save LR' : 'Save Changes'),
+        ),
+      ],
+    );
+  }
+
+  Widget _reports(MarketOperationsService market, bool canEdit) {
+    final pending = market.pendingLrs;
+    final lrById = {for (final l in market.lrs) l.id: l};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle('Waiting for Intake (${pending.length})'),
+        SearchList<LrEntry>(
+          items: pending,
+          hint: 'Search LR, vehicle, supplier or fish',
+          searchText: (l) =>
+              '${l.lrNumber} ${l.vehicleNumber} ${l.supplierName} ${l.originLocation} ${l.lines.map((i) => i.fish).join(' ')}',
+          itemBuilder: (lr) => _pendingCard(lr, canEdit),
+          empty: 'Nothing on the way.',
+        ),
+        const SizedBox(height: 20),
+        SectionTitle('Received (${market.consignments.length})'),
+        SearchList<VehicleConsignment>(
+          items: market.consignments,
+          hint: 'Search LR, vehicle, supplier or fish',
+          searchText: (c) =>
+              '${c.title} ${c.supplierName} ${c.items.map((i) => i.species).join(' ')}',
+          itemBuilder: (c) => _receivedCard(market, c, lrById[c.id]),
+          empty: 'No vehicle received yet.',
+        ),
+      ],
+    );
+  }
+
+  Widget _pendingCard(LrEntry lr, bool canEdit) => Card(
+        child: ExpansionTile(
+          key: PageStorageKey('lr-${lr.id}'),
+          shape: const Border(),
+          leading: const Icon(Icons.schedule, color: AppTheme.coralOrange),
+          title: Text([lr.lrNumber, lr.vehicleNumber]
+              .where((s) => s.isNotEmpty)
+              .join(' • ')),
+          subtitle: Text(
+              '${formatDay(lr.lrDate)} • ${lr.supplierName} (${lr.originLocation}) • ${counted(lr.totalBoxes, 'box', 'boxes')}'),
+          children: [
+            for (final l in lr.lines)
+              ListTile(
+                dense: true,
+                title: Text('${l.fish} ${formatNumber(l.kgPerBox)}kg'),
+                trailing: Text(boxCount(l.boxes, l.boxType)),
+              ),
+            if (canEdit)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                        onPressed: () => _delete(lr),
+                        child: const Text('Delete')),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                        onPressed: () => _edit(lr), child: const Text('Edit')),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+
+  Widget _receivedCard(
+      MarketOperationsService market, VehicleConsignment c, LrEntry? lr) {
+    final got = {for (final i in c.items) i.id: i};
+    final ordered = {for (final l in lr?.lines ?? const <LrLine>[]) l.id};
+    final differs = [
+      for (final l in lr?.lines ?? const <LrLine>[])
+        if ((got[l.id]?.totalBoxes ?? 0) != l.boxes)
+          '${l.fish}: LR ${counted(l.boxes, 'box', 'boxes')}, received ${got[l.id]?.totalBoxes ?? 0}',
+      if (lr != null)
+        for (final i in c.items)
+          if (!ordered.contains(i.id))
+            '${i.fish}: not on the LR, received ${i.totalBoxes}',
+    ];
+    return Card(
+      child: ExpansionTile(
+        key: PageStorageKey('received-${c.id}'),
+        shape: const Border(),
+        leading: const Icon(Icons.receipt_long, color: AppTheme.deepTeal),
+        title: Text(c.title),
+        subtitle: Text(
+            '${formatWhen(c.acceptedAt)} • ${c.supplierName} • ${counted(c.boxesTotal, 'box', 'boxes')}'),
         children: [
-          Container(
-            color: Colors.white,
-            child: const TabBar(
-              labelColor: AppTheme.deepTeal,
-              unselectedLabelColor: AppTheme.textMuted,
-              indicatorColor: AppTheme.deepTeal,
-              tabs: [
-                Tab(icon: Icon(Icons.add_box_outlined), text: 'New LR'),
-                Tab(icon: Icon(Icons.list_alt), text: 'LR Reports'),
-              ],
+          for (final d in differs)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.warning_amber,
+                  size: 18, color: AppTheme.dueText),
+              title: Text(d, style: const TextStyle(color: AppTheme.dueText)),
             ),
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _lrCtrl,
-                                  decoration: const InputDecoration(
-                                      labelText: 'LR Series No.'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () async {
-                                    final picked = await showDatePicker(
-                                      context: context,
-                                      initialDate: _lrDate,
-                                      firstDate: DateTime(2024),
-                                      lastDate: DateTime(2030),
-                                    );
-                                    if (picked != null) {
-                                      setState(() => _lrDate = picked);
-                                    }
-                                  },
-                                  child: InputDecorator(
-                                    decoration: const InputDecoration(
-                                        labelText: 'LR Date'),
-                                    child: Text(DateFormat('dd MMM yyyy')
-                                        .format(_lrDate)),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          if (masters.suppliers.isNotEmpty) ...[
-                            DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              value: _selectedSupplierId,
-                              decoration: const InputDecoration(
-                                  labelText: 'Supplier * (Required)'),
-                              items: masters.suppliers
-                                  .map((s) => DropdownMenuItem(
-                                        value: s.id,
-                                        child: Text(
-                                            '${s.name} (${s.originLocation})'),
-                                      ))
-                                  .toList(),
-                              onChanged: (id) {
-                                final sup = masters.suppliers
-                                    .where((s) => s.id == id)
-                                    .firstOrNull;
-                                if (sup != null) {
-                                  setState(() {
-                                    _selectedSupplierId = sup.id;
-                                    _supplierCtrl.text = sup.name;
-                                    _originCtrl.text = sup.originLocation;
-                                    _settlement = sup.isCommission
-                                        ? SettlementType.commission
-                                        : SettlementType.cash;
-                                    _commissionCtrl.text = sup
-                                        .defaultCommissionPercent
-                                        .toStringAsFixed(0);
-                                  });
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          TextField(
-                            controller: _supplierCtrl,
-                            decoration: const InputDecoration(
-                                labelText: 'Supplier Name * (Required)'),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _vehicleCtrl,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Vehicle No.'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: masters.origins.isNotEmpty
-                                    ? DropdownButtonFormField<String>(
-                                        isExpanded: true,
-                                        value: _originCtrl.text.isEmpty
-                                            ? null
-                                            : _originCtrl.text,
-                                        decoration: const InputDecoration(
-                                            labelText: 'Origin'),
-                                        // Include a supplier's origin even if
-                                        // it is not in the Origins master.
-                                        items: {
-                                          ...masters.origins,
-                                          if (_originCtrl.text.isNotEmpty)
-                                            _originCtrl.text,
-                                        }
-                                            .map((o) => DropdownMenuItem(
-                                                value: o, child: Text(o)))
-                                            .toList(),
-                                        onChanged: (v) {
-                                          if (v != null) {
-                                            setState(
-                                                () => _originCtrl.text = v);
-                                          }
-                                        },
-                                      )
-                                    : TextField(
-                                        controller: _originCtrl,
-                                        decoration: const InputDecoration(
-                                            labelText: 'Origin'),
-                                      ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          const Divider(),
-                          const Text('Item Details (Batch per Weight)',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          if (masters.items.isNotEmpty)
-                            DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              value: _selectedMasterItemId,
-                              decoration: const InputDecoration(
-                                  labelText: 'Fish Item (from Master)'),
-                              items: masters.items
-                                  .map((i) => DropdownMenuItem(
-                                        value: i.id,
-                                        child: Text(i.name),
-                                      ))
-                                  .toList(),
-                              onChanged: (id) {
-                                final item = masters.items
-                                    .where((i) => i.id == id)
-                                    .firstOrNull;
-                                if (item != null) {
-                                  setState(() {
-                                    _selectedMasterItemId = id;
-                                    _speciesCtrl.text = item.name;
-                                  });
-                                }
-                              },
-                            )
-                          else
-                            TextField(
-                              controller: _speciesCtrl,
-                              decoration: const InputDecoration(
-                                  labelText: 'Fish Species'),
-                            ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _boxesCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration:
-                                      const InputDecoration(labelText: 'Boxes'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                  controller: _weightCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                      labelText: 'Kg / Box'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 8,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _addItem,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add Batch'),
-                              ),
-                              ElevatedButton.icon(
-                                onPressed: _saveLR,
-                                icon: const Icon(Icons.save),
-                                label: const Text('Save LR'),
-                              ),
-                            ],
-                          ),
-                          if (_pendingItems.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: _pendingItems
-                                  .map((i) => Chip(
-                                        label: Text(
-                                            '${i.species} (${i.totalBoxes} boxes)'),
-                                        onDeleted: () => setState(
-                                            () => _pendingItems.remove(i)),
-                                      ))
-                                  .toList(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Recorded LRs (${market.consignments.length})',
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      ...market.consignments.map((c) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ExpansionTile(
-                              leading: const Icon(Icons.receipt_long,
-                                  color: AppTheme.deepTeal),
-                              title: Text(
-                                  '${c.lrNumber.isNotEmpty ? '${c.lrNumber} • ' : ''}${c.vehicleNumber}'),
-                              subtitle: Text(
-                                  '${DateFormat('dd MMM yyyy').format(c.acceptedAt)} • ${c.supplierName} (${c.originLocation}) • ${c.items.length} batches'),
-                              children: c.items.map((item) {
-                                final itemAllocs = market.allocations
-                                    .where((a) => a.fishItemId == item.id)
-                                    .toList();
-                                return ExpansionTile(
-                                  title: Text(item.species,
-                                      style: const TextStyle(fontSize: 14)),
-                                  subtitle: Text(
-                                      '${item.totalBoxes} boxes • ${item.weightKg.toStringAsFixed(1)} kg • ${item.remainingBoxes} unallocated',
-                                      style: const TextStyle(fontSize: 12)),
-                                  children: itemAllocs.isEmpty
-                                      ? const [
-                                          ListTile(
-                                            dense: true,
-                                            title: Text(
-                                              'No allocations or sales yet.',
-                                              style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppTheme.textMuted),
-                                            ),
-                                          ),
-                                        ]
-                                      : itemAllocs
-                                          .map((a) => ListTile(
-                                                dense: true,
-                                                leading: const Icon(
-                                                    Icons.swap_horiz,
-                                                    size: 18,
-                                                    color:
-                                                        AppTheme.coralOrange),
-                                                title: Text(
-                                                    '${a.salespersonName}: ${a.allocatedBoxes} boxes allocated',
-                                                    style: const TextStyle(
-                                                        fontSize: 13)),
-                                                subtitle: Text(
-                                                    'Sold: ${a.soldBoxes} • Available: ${a.availableBoxes} • Min ₹${a.bottomPricePerKg.toStringAsFixed(0)}/kg',
-                                                    style: const TextStyle(
-                                                        fontSize: 12)),
-                                              ))
-                                          .toList(),
-                                );
-                              }).toList(),
-                            ),
-                          )),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          for (final item in c.items) _lotTile(market, item),
         ],
       ),
+    );
+  }
+
+  Widget _lotTile(MarketOperationsService market, ConsignmentFishItem item) {
+    final given =
+        market.allocations.where((a) => a.fishItemId == item.id).toList();
+    return ExpansionTile(
+      key: PageStorageKey('lot-${item.id}'),
+      shape: const Border(),
+      title: Text(item.species, style: const TextStyle(fontSize: 14)),
+      subtitle: Text(
+          '${counted(item.totalBoxes, 'box', 'boxes')} • ${formatNumber(item.weightKg)} kg • ${item.remainingBoxes} not allocated',
+          style: const TextStyle(fontSize: 12)),
+      children: [
+        if (given.isEmpty)
+          const ListTile(
+              dense: true, title: Text('Not given to a salesperson yet.')),
+        for (final a in given)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.person_outline, size: 18),
+            title: Text(
+                '${a.salespersonName}: ${counted(a.allocatedBoxes, 'box', 'boxes')}'),
+            subtitle: Text('Sold ${a.soldBoxes} • Left ${a.availableBoxes}'),
+          ),
+      ],
     );
   }
 }

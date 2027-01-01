@@ -20,6 +20,11 @@ class NoAccessScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Image.asset('assets/images/meenflow_logo.png',
+                  height: 110,
+                  filterQuality: FilterQuality.medium,
+                  semanticLabel: 'MeenFlow'),
+              const SizedBox(height: 24),
               if (checking)
                 const CircularProgressIndicator()
               else ...[

@@ -24,6 +24,16 @@ class CurrentAccess {
 
   bool can(AppPermission p) => role?.has(p) ?? false;
 
+  /// Office and accounts: every bill, payment and balance. Salespeople see
+  /// only their own bills, collectors only their own locations.
+  bool get seesAllMoney =>
+      can(AppPermission.manageCustomers) || can(AppPermission.viewAccounts);
+
+  bool get handlesStock =>
+      can(AppPermission.acceptVehicles) ||
+      can(AppPermission.allocateBoxes) ||
+      can(AppPermission.setBottomPrice);
+
   /// Salespeople work with their own boxes; whoever allocates sees them all.
   bool canUseAllocation(BoxAllocation a) =>
       can(AppPermission.allocateBoxes) || a.salespersonId == user?.id;

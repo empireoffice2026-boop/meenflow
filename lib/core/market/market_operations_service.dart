@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../../domain/entities/lr_entry.dart';
 import '../../domain/entities/sale_invoice.dart';
 import '../../domain/entities/vehicle_consignment.dart';
 import '../cloud/cloud_backend.dart';
@@ -7,6 +8,8 @@ import '../cloud/cloud_service.dart';
 import '../cloud/write_queue.dart';
 
 class MarketOperationsService extends CloudService {
+  static const _lrsCol = 'lrs';
+  static const _supplierBoxesCol = 'supplierBoxes';
   static const _consignmentsCol = 'consignments';
   static const _allocationsCol = 'allocations';
   static const _costsCol = 'itemCosts';
@@ -17,10 +20,22 @@ class MarketOperationsService extends CloudService {
   Map<String, double> _costs = {};
   bool _canSeeCosts = false;
 
+  List<LrEntry> _lrs = [];
   List<VehicleConsignment> _consignments = [];
   List<BoxAllocation> _allocations = [];
+  Map<String, ConsignmentFishItem> _lots = {};
 
   MarketOperationsService(super.queue);
+
+  /// Every LR entered, newest first.
+  List<LrEntry> get lrs => List.unmodifiable(_lrs);
+
+  /// LRs that intake has not received yet.
+  List<LrEntry> get pendingLrs =>
+      _lrs.where((l) => consignmentById(l.id) == null).toList();
+
+  VehicleConsignment? consignmentById(String id) =>
+      _consignments.where((c) => c.id == id).firstOrNull;
 
   /// Newest first.
   List<VehicleConsignment> get consignments => List.unmodifiable(_consignments);
@@ -28,6 +43,13 @@ class MarketOperationsService extends CloudService {
 
   @override
   void startWatching() {
+    watchList(
+        _lrsCol,
+        (r) => _lrs = parseAll(r, LrEntry.fromJson)
+          ..sort((a, b) {
+            final byDate = b.lrDate.compareTo(a.lrDate);
+            return byDate != 0 ? byDate : b.lrNumber.compareTo(a.lrNumber);
+          }));
     watchList(_consignmentsCol, (r) {
       _consignmentRecords = r;
       _rebuild();
@@ -63,24 +85,25 @@ class MarketOperationsService extends CloudService {
 
   @override
   void clear() {
+    _lrs = [];
     _consignmentRecords = [];
     _allocationRecords = [];
     _costs = {};
     _canSeeCosts = false;
     _consignments = [];
     _allocations = [];
+    _lots = {};
   }
 
   void _rebuild() {
     final bottoms = <String, double>{};
     final sorted = [..._consignmentRecords]..sort((a, b) {
-        final byDate =
-            (b['acceptedAt'] as String).compareTo(a['acceptedAt'] as String);
+        final byDate = '${b['acceptedAt']}'.compareTo('${a['acceptedAt']}');
         return byDate != 0
             ? byDate
-            : (b['createdAt'] as String).compareTo(a['createdAt'] as String);
+            : '${b['createdAt']}'.compareTo('${a['createdAt']}');
       });
-    _consignments = sorted.map((r) {
+    _consignments = parseAll(sorted, (r) {
       final allocated = r['allocated'] as Map;
       final bottom = r['bottom'] as Map;
       return VehicleConsignment.fromJson({
@@ -96,18 +119,80 @@ class MarketOperationsService extends CloudService {
           };
         }).toList(),
       });
-    }).toList();
-    _allocations = _allocationRecords
-        .where((r) => (r['allocatedBoxes'] as num) > 0)
-        .map((r) => BoxAllocation.fromJson({
+    });
+    _lots = {
+      for (final c in _consignments)
+        for (final i in c.items) i.id: i,
+    };
+    _allocations = parseAll(
+        _allocationRecords,
+        (r) => BoxAllocation.fromJson({
               ...r,
               'bottomPricePerKg': bottoms[r['fishItemId']] ?? 0,
-            }))
-        .toList()
+            })).where((a) => a.allocatedBoxes > 0).toList()
       ..sort((a, b) => b.allocatedAt.compareTo(a.allocatedAt));
   }
 
+  String nextLrNumber() {
+    final numbers = [
+      ..._lrs.map((l) => l.lrNumber),
+      ..._consignments.map((c) => c.lrNumber),
+    ].map((n) =>
+        int.tryParse(
+            RegExp(r'^LR-(\d+)$').firstMatch(n.trim())?.group(1) ?? '') ??
+        0);
+    return 'LR-${numbers.fold(1000, (a, b) => a > b ? a : b) + 1}';
+  }
+
+  bool isLrNumberUsed(String number, {String exceptId = ''}) {
+    final key = number.trim().toLowerCase();
+    return _lrs.any((l) =>
+            l.id != exceptId && l.lrNumber.trim().toLowerCase() == key) ||
+        _consignments.any(
+            (c) => c.id != exceptId && c.lrNumber.trim().toLowerCase() == key);
+  }
+
+  /// Saves a new LR, or a corrected one that is not received yet. This does
+  /// not add any stock.
+  Future<void> saveLr(LrEntry lr) async {
+    if (lr.lines.isEmpty) throw StateError('Add at least one fish.');
+    if (lr.id.isNotEmpty && consignmentById(lr.id) != null) {
+      throw StateError('${lr.lrNumber} is already received.');
+    }
+    if (isLrNumberUsed(lr.lrNumber, exceptId: lr.id)) {
+      throw StateError('${lr.lrNumber} is already used. Enter another LR No.');
+    }
+    final id = lr.id.isEmpty ? _uuid.v4() : lr.id;
+    final opId = _uuid.v4();
+    await queue.submit(UnsentRecord(
+      opId: opId,
+      kind: 'LR',
+      title: 'LR entry ${lr.lrNumber.trim()}',
+      collection: _lrsCol,
+      id: id,
+      writes: [
+        RecordWrite.set(_lrsCol, id, {
+          ...lr.toJson(),
+          'opId': opId,
+          'lines': [
+            for (final l in lr.lines)
+              l.copyWith(id: l.id.isEmpty ? _uuid.v4() : l.id).toJson(),
+          ],
+        }),
+      ],
+    ));
+  }
+
+  Future<void> deleteLr(String id) async {
+    if (consignmentById(id) != null) return;
+    queue.submitSimple([RecordWrite.delete(_lrsCol, id)]);
+  }
+
+  /// Turns an arrived vehicle into stock. With [lrId] it receives that LR;
+  /// the server refuses it if another phone already did.
   Future<void> acceptVehicle({
+    String? lrId,
+    List<({String code, int boxes})> supplierBoxes = const [],
     String lrNumber = '',
     required String vehicleNumber,
     required String originLocation,
@@ -117,10 +202,15 @@ class MarketOperationsService extends CloudService {
     required List<ConsignmentFishItem> items,
     DateTime? acceptedAt,
   }) async {
-    final id = _uuid.v4();
+    if (lrId != null && consignmentById(lrId) != null) {
+      throw StateError('This LR is already received.');
+    }
+    final id = lrId ?? _uuid.v4();
     final opId = _uuid.v4();
     final now = DateTime.now();
-    final saved = [for (final i in items) (id: _uuid.v4(), item: i)];
+    final saved = [
+      for (final i in items) (id: i.id.isEmpty ? _uuid.v4() : i.id, item: i)
+    ];
     final label = lrNumber.trim().isEmpty ? vehicleNumber : lrNumber;
     await queue.submit(UnsentRecord(
       opId: opId,
@@ -146,9 +236,11 @@ class MarketOperationsService extends CloudService {
               {
                 'id': s.id,
                 'species': s.item.species,
+                'fish': s.item.fish,
                 'totalBoxes': s.item.totalBoxes,
                 'kgPerBox': s.item.kgPerBox,
                 'weightKg': s.item.weightKg,
+                'boxType': s.item.boxType,
               },
           ],
           'totals': {for (final s in saved) s.id: s.item.totalBoxes},
@@ -158,6 +250,16 @@ class MarketOperationsService extends CloudService {
         for (final s in saved)
           if (s.item.costPerKg > 0)
             RecordWrite.set(_costsCol, s.id, {'costPerKg': s.item.costPerKg}),
+        for (final b in supplierBoxes)
+          RecordWrite.set(_supplierBoxesCol, _uuid.v4(), {
+            'consignmentId': id,
+            'code': b.code.trim(),
+            'supplierName': supplierName.trim(),
+            'source': label.trim(),
+            'boxes': b.boxes,
+            'returnedBoxes': 0,
+            'receivedAt': now.toIso8601String(),
+          }),
       ],
     ));
   }
@@ -226,6 +328,40 @@ class MarketOperationsService extends CloudService {
       _moveStock(alloc.consignmentId, alloc.fishItemId, alloc.id, -unsold),
     ]);
   }
+
+  String boxTypeOfLot(String lotId) => _lots[lotId]?.boxType ?? defaultBoxType;
+
+  /// The usual box types and every other one typed before.
+  List<String> get boxTypes => {
+        ...commonBoxTypes,
+        for (final l in _lrs)
+          for (final i in l.lines) i.boxType,
+        for (final i in _lots.values) i.boxType,
+      }.toList();
+
+  /// The lot a bill or an allocation came from.
+  ConsignmentFishItem? lotById(String id) => _lots[id];
+
+  /// Something already recorded uses this fish, supplier or origin.
+  bool usesFish(String name) =>
+      _lrs.any((l) => l.lines.any((i) => _same(i.fish, name))) ||
+      _lots.values.any((i) => _same(i.fish.isEmpty ? i.species : i.fish, name));
+  bool usesSupplier(String name) =>
+      _lrs.any((l) => _same(l.supplierName, name)) ||
+      _consignments.any((c) => _same(c.supplierName, name));
+  bool usesOrigin(String name) =>
+      _lrs.any((l) => _same(l.originLocation, name)) ||
+      _consignments.any((c) => _same(c.originLocation, name));
+
+  static bool _same(String a, String b) =>
+      a.trim().toLowerCase() == b.trim().toLowerCase();
+
+  /// Plain fish name for a bill, so reports can add its lots together.
+  Map<String, String> get fishByLot => {
+        for (final c in _consignments)
+          for (final i in c.items)
+            if (i.fish.isNotEmpty) i.id: i.fish,
+      };
 
   /// Earnings from bills that can be traced to a consignment item.
   ///

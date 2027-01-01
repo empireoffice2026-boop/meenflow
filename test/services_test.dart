@@ -3,6 +3,7 @@ import 'package:meenflow/core/app_services.dart';
 import 'package:meenflow/core/auth/auth_service.dart';
 import 'package:meenflow/core/notifications/whatsapp_service.dart';
 import 'package:meenflow/domain/entities/ledger_entry.dart';
+import 'package:meenflow/domain/entities/lr_entry.dart';
 import 'package:meenflow/domain/entities/sale_invoice.dart';
 import 'package:meenflow/domain/entities/vehicle_consignment.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -282,14 +283,133 @@ void main() {
   test('crate numbers continue from the highest', () async {
     final app = await startApp(FakePhone(server), 'owner');
     await app.crates.addCratesBatch(2);
-    await app.crates.dispatchCrate('CR-102', 'Metro');
+    await app.crates.giveCrates(['CR-102', 'CR-101'],
+        salesperson: 'Rashid', customer: 'Metro');
     await settle();
     expect(app.crates.crates.map((c) => c.crateNumber),
         ['CR-103', 'CR-102', 'CR-101']);
-    expect(app.crates.crates[1].assignedTo, 'Metro');
-    await app.crates.collectCrate('CR-102');
+    expect(app.crates.crates.map((c) => c.assignedTo),
+        [null, 'Rashid → Metro', 'Rashid → Metro']);
+    await app.crates.collectCrates(['CR-102']);
     await settle();
     expect(app.crates.crates[1].assignedTo, isNull);
+  });
+
+  group('LR to stock', () {
+    LrEntry lr(String number, {String id = '', int boxes = 10}) => LrEntry(
+          id: id,
+          lrNumber: number,
+          originLocation: 'Goa',
+          supplierName: 'Goa Marine',
+          settlementType: SettlementType.commission,
+          commissionPercent: 6,
+          lrDate: DateTime(2026, 12, 31),
+          lines: [LrLine(fish: 'Neymeen', boxes: boxes, kgPerBox: 22)],
+        );
+    Future<void> receive(AppServices app, LrEntry l, int boxes) =>
+        app.market.acceptVehicle(
+          lrId: l.id,
+          lrNumber: l.lrNumber,
+          vehicleNumber: '',
+          originLocation: l.originLocation,
+          supplierName: l.supplierName,
+          settlementType: l.settlementType,
+          commissionPercent: l.commissionPercent,
+          supplierBoxes: const [(code: 'GM-BLUE', boxes: 6)],
+          items: [
+            ConsignmentFishItem(
+                id: l.lines.first.id,
+                species: 'lot',
+                fish: 'Neymeen',
+                totalBoxes: boxes,
+                kgPerBox: 22,
+                weightKg: 22.0 * boxes,
+                costPerKg: 0,
+                bottomPricePerKg: 0),
+          ],
+        );
+
+    test('lot names keep LR, weight and date apart', () {
+      String name(double kg, String src) => lotName(
+          fish: 'Neymeen',
+          kgPerBox: kg,
+          source: src,
+          date: DateTime(2026, 12, 31));
+      expect(name(22, 'LR-1001'), 'Neymeen 22kg • LR-1001 • 31 Dec');
+      expect(name(22.5, 'LR-1002'), 'Neymeen 22.5kg • LR-1002 • 31 Dec');
+    });
+
+    test('an LR is not stock until intake receives it', () async {
+      final app = await startApp(FakePhone(server), 'owner');
+      final before = app.market.consignments.length;
+      expect(app.market.nextLrNumber(), 'LR-1002');
+      await app.market.saveLr(lr('LR-1002'));
+      await settle();
+      expect(app.market.consignments, hasLength(before));
+      expect(app.market.nextLrNumber(), 'LR-1003');
+      await expectLater(app.market.saveLr(lr('lr-1002')), throwsStateError);
+      await expectLater(app.market.saveLr(lr('LR-1001')), throwsStateError);
+
+      final saved = app.market.pendingLrs.single;
+      await receive(app, saved, 8);
+      await settle();
+      expect(app.market.pendingLrs, isEmpty);
+      final item = app.market.consignmentById(saved.id)!.items.single;
+      expect(item.id, saved.lines.single.id);
+      expect(item.remainingBoxes, 8);
+      expect(app.market.fishByLot[item.id], 'Neymeen');
+      expect(app.masters.items.map((i) => i.name), ['King Fish']);
+      await expectLater(receive(app, saved, 8), throwsStateError);
+      await expectLater(
+          app.market.saveLr(lr('LR-1002', id: saved.id)), throwsStateError);
+    });
+
+    test('a waiting LR can be corrected and deleted', () async {
+      final app = await startApp(FakePhone(server), 'owner');
+      await app.market.saveLr(lr('LR-1002'));
+      await settle();
+      final id = app.market.pendingLrs.single.id;
+      await app.market.saveLr(lr('LR-1002', id: id, boxes: 12));
+      await settle();
+      expect(app.market.pendingLrs.single.totalBoxes, 12);
+      await app.market.deleteLr(id);
+      await settle();
+      expect(app.market.lrs, isEmpty);
+    });
+
+    test('two phones receiving one LR offline make stock only once', () async {
+      final p2 = FakePhone(server);
+      final a = await startApp(FakePhone(server), 'owner');
+      final b = await startApp(p2, 'owner');
+      await a.market.saveLr(lr('LR-1002'));
+      await settle();
+      final l = a.market.pendingLrs.single;
+      p2.online = false;
+      await receive(a, l, 10);
+      await receive(b, l, 9);
+      await settle();
+      p2.online = true;
+      await settle();
+      expect(b.queue.refused.single.kind, 'intake');
+      expect(b.market.consignmentById(l.id)!.items.single.totalBoxes, 10);
+      expect(b.crates.supplierBoxes, hasLength(1));
+    });
+
+    test('supplier boxes are counted down as they go back', () async {
+      final app = await startApp(FakePhone(server), 'owner');
+      await app.market.saveLr(lr('LR-1002'));
+      await settle();
+      await receive(app, app.market.pendingLrs.single, 10);
+      await settle();
+      final b = app.crates.supplierBoxes.single;
+      expect((b.code, b.supplierName, b.source, b.pending),
+          ('GM-BLUE', 'Goa Marine', 'LR-1002', 6));
+      await expectLater(
+          app.crates.returnSupplierBoxes(b.id, 7), throwsStateError);
+      await app.crates.returnSupplierBoxes(b.id, 4);
+      await settle();
+      expect(app.crates.supplierBoxes.single.pending, 2);
+    });
   });
 
   group('market operations', () {

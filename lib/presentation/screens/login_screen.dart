@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../widgets/ui_kit.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_loading || !_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
       await context
@@ -55,11 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _show(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(message), backgroundColor: isError ? Colors.red : null),
-    );
+    if (mounted) showMessage(context, message, error: isError);
   }
 
   @override
@@ -72,44 +69,33 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Card(
-              elevation: 3,
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Form(
                   key: _formKey,
-                  child: Column(
+                  child: AutofillGroup(
+                      child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          'assets/images/meenflow_logo.jpg',
-                          height: 84,
-                          width: 84,
-                          fit: BoxFit.cover,
-                        ),
+                      // The logo already carries the name.
+                      Image.asset(
+                        'assets/images/meenflow_logo.png',
+                        height: 136,
+                        filterQuality: FilterQuality.medium,
+                        semanticLabel: 'MeenFlow',
                       ),
                       const SizedBox(height: 14),
                       const Text(
-                        'MeenFlow',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.deepTeal,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
                         'Fish Wholesale & Market Operations',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.textMuted,
-                        ),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppTheme.textMuted),
                       ),
                       const SizedBox(height: 24),
                       TextFormField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.username],
                         decoration: const InputDecoration(
                           labelText: 'Email',
                           prefixIcon: Icon(Icons.email_outlined),
@@ -122,10 +108,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _passwordCtrl,
                         obscureText: _obscure,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
+                        onFieldSubmitted: (_) => _submit(),
                         decoration: InputDecoration(
                           labelText: 'Password',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
+                            tooltip:
+                                _obscure ? 'Show password' : 'Hide password',
                             icon: Icon(_obscure
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined),
@@ -160,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: const Text('Forgot password?'),
                       ),
                     ],
-                  ),
+                  )),
                 ),
               ),
             ),
