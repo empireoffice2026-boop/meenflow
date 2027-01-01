@@ -1,41 +1,55 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Replaced by the --base-href argument of flutter build. -->
   <base href="/meenflow/">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="MeenFlow: fish wholesale and market operations.">
+  <meta name="theme-color" content="#FFFFFF">
 
-  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="MeenFlow">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/png" href="favicon.png">
 
   <title>MeenFlow</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    body { margin: 0; background: #F3F7F7; }
+    /* Shown until the app has drawn its first screen. */
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+    }
+    #splash img { width: 128px; height: 128px; border-radius: 24px; }
+    #splash div {
+      width: 120px; height: 4px; border-radius: 2px; overflow: hidden;
+      background: #DCECED;
+    }
+    #splash div::after {
+      content: ""; display: block; width: 40%; height: 100%;
+      background: #10555D; animation: slide 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes slide { from { margin-left: 0 } to { margin-left: 60% } }
+  </style>
 </head>
 <body>
+  <div id="splash" role="status" aria-label="Loading MeenFlow">
+    <img src="icons/Icon-192.png" alt="MeenFlow">
+    <div></div>
+  </div>
   <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (splash) splash.remove();
+    });
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(regs) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
         for (var r of regs) { r.unregister(); }
       });
     }

@@ -3,10 +3,10 @@
     "short_name": "MeenFlow",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0F4C5C",
-    "theme_color": "#0F4C5C",
+    "background_color": "#F3F7F7",
+    "theme_color": "#10555D",
     "description": "Fish wholesale and market operations.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "id": "/"
 }
