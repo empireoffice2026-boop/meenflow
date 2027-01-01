@@ -100,6 +100,7 @@ flutter analyze
 flutter test
 flutter build web --release --no-tree-shake-icons
 ```
+GitHub builds with the pinned Flutter 3.24.3, the same as local. Newer versions rename theme classes (`CardThemeData` etc.), so upgrade both together.
 `test/app_driver.dart` holds the shared helpers; `layout_test.dart` opens every tab of every job at 5 screen sizes.
 
 Access rule tests and a full local run (needs Java and `npm install` in `firestore_tests`):
